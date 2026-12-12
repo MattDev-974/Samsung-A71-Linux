@@ -244,5 +244,5 @@ Pour chaque test, indiquer :
   (`uname -r`), hash de la base utilisée ;
 - commande exacte et sortie (copier-coller, pas de résumé) ;
 - résultat : OK / ÉCHEC / NON CONCLUANT ;
-- si ÉCHEC : `dmesg` complet et `docs/collect-a71-runtime-logs.sh` si
+- si ÉCHEC : `dmesg` complet et `scripts/collect-a71-runtime-logs.sh` si
   possible.

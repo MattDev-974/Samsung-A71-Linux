@@ -18,6 +18,10 @@ PKG_LOCK="$ROOT/configs/alpine-packages.lock"
 MIRROR=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
 ARCH=aarch64
 OUT=${1:-$ROOT/out/a71-base.tar.gz}
+
+say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
+die() { printf 'build-base: %s\n' "$*" >&2; exit 1; }
+
 # apk.static est execute sur l'hote : choisir le binaire de la bonne
 # architecture (x86_64 en CI classique, aarch64 dans un conteneur arm64).
 HOST_ARCH=$(uname -m)
@@ -41,9 +45,6 @@ TOOLS="$ROOT/build/tools/$ALPINE_SERIES/$HOST_ARCH"
 R="$ROOT/build/base-$ARCH"
 KEYS="$TOOLS/alpine-keys"
 APK="$TOOLS/apk.static"
-
-say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
-die() { printf 'build-base: %s\n' "$*" >&2; exit 1; }
 
 # Telecharge dans un fichier temporaire, verifie le SHA-256, puis renomme.
 download_verified() {
