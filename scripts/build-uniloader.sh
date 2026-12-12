@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
+# shellcheck disable=SC2317,SC2329 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-uniloader.sh - compile uniLoader epingle, deux fois, sans boot.img (G1).

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
+# shellcheck disable=SC2317,SC2329 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-rootfs-image.sh - construit A71ROOT.ext4 sans montage ni loop (H2).

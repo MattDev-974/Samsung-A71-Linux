@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
+# shellcheck disable=SC2317,SC2329 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-sd-image.sh - image disque MBR a une partition Linux (H3).
