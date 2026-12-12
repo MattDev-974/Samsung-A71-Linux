@@ -1,8 +1,12 @@
-# Versions figees des outils Alpine utilises par scripts/build-base.sh.
-# Mise a jour volontaire uniquement : verifier les SHA-256 puis modifier ce fichier.
+# Versions et SHA-256 des outils Alpine utilises par scripts/build-base.sh.
+# Mise a jour volontaire uniquement : verifier les SHA-256 puis modifier ce
+# fichier. Les hashes sont specifiques a l'architecture de l'hote qui execute
+# apk.static (x86_64 ou aarch64).
 ALPINE_SERIES=v3.22
 ALPINE_VERSION=3.22.8
-APK_TOOLS_VERSION=2.14.14-r0
-APK_TOOLS_SHA256=f2d3e4815cb92e3be16e0fed045e183f02536eb3cfef0c54cab37b077117f559
+ALPINE_APK_TOOLS_VERSION=2.14.14-r0
 ALPINE_KEYS_VERSION=2.5-r0
-ALPINE_KEYS_SHA256=1069fa68769607690e46b0d689f1ad9b5e346be2752ece313685b4f29ec70e25
+ALPINE_APK_TOOLS_SHA256_x86_64=f2d3e4815cb92e3be16e0fed045e183f02536eb3cfef0c54cab37b077117f559
+ALPINE_APK_TOOLS_SHA256_aarch64=651f2424b6f9cc57481780608936b2f91b1847ae41f4142ac5fd530c9eb4badf
+ALPINE_KEYS_SHA256_x86_64=1069fa68769607690e46b0d689f1ad9b5e346be2752ece313685b4f29ec70e25
+ALPINE_KEYS_SHA256_aarch64=2e4c85ae16cabeb53b4145006f883bf8e57d454bd3faff14d35ec7d8a0d05b1a

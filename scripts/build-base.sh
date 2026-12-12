@@ -18,7 +18,26 @@ PKG_LOCK="$ROOT/configs/alpine-packages.lock"
 MIRROR=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
 ARCH=aarch64
 OUT=${1:-$ROOT/out/a71-base.tar.gz}
-TOOLS="$ROOT/build/tools/$ALPINE_SERIES"
+# apk.static est execute sur l'hote : choisir le binaire de la bonne
+# architecture (x86_64 en CI classique, aarch64 dans un conteneur arm64).
+HOST_ARCH=$(uname -m)
+case "$HOST_ARCH" in
+    x86_64 | amd64) HOST_ARCH=x86_64 ;;
+    aarch64 | arm64) HOST_ARCH=aarch64 ;;
+    *) HOST_ARCH="" ;;
+esac
+[ -n "$HOST_ARCH" ] || die "architecture hote non supportee : $(uname -m) (x86_64 ou aarch64)"
+case "$HOST_ARCH" in
+    x86_64)
+        APK_TOOLS_SHA=$ALPINE_APK_TOOLS_SHA256_x86_64
+        KEYS_SHA=$ALPINE_KEYS_SHA256_x86_64
+        ;;
+    aarch64)
+        APK_TOOLS_SHA=$ALPINE_APK_TOOLS_SHA256_aarch64
+        KEYS_SHA=$ALPINE_KEYS_SHA256_aarch64
+        ;;
+esac
+TOOLS="$ROOT/build/tools/$ALPINE_SERIES/$HOST_ARCH"
 R="$ROOT/build/base-$ARCH"
 KEYS="$TOOLS/alpine-keys"
 APK="$TOOLS/apk.static"
@@ -61,18 +80,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# --- apk.static (hôte x86_64) + clés --------------------------------------
+# --- apk.static (hôte $HOST_ARCH) + clés --------------------------------------
 if [ ! -x "$APK" ]; then
     download_verified \
-        "$MIRROR/$ALPINE_SERIES/main/x86_64/apk-tools-static-$APK_TOOLS_VERSION.apk" \
-        "$APK_TOOLS_SHA256" "$TOOLS/apk-tools-static.apk"
+        "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/apk-tools-static-$ALPINE_APK_TOOLS_VERSION.apk" \
+        "$APK_TOOLS_SHA" "$TOOLS/apk-tools-static.apk"
     tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS"
     cp "$TOOLS/sbin/apk.static" "$APK"; chmod +x "$APK"
 fi
 if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
     download_verified \
-        "$MIRROR/$ALPINE_SERIES/main/x86_64/alpine-keys-$ALPINE_KEYS_VERSION.apk" \
-        "$ALPINE_KEYS_SHA256" "$TOOLS/alpine-keys.apk"
+        "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/alpine-keys-$ALPINE_KEYS_VERSION.apk" \
+        "$KEYS_SHA" "$TOOLS/alpine-keys.apk"
     mkdir -p "$TOOLS/akeys"
     tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys"
     cp "$TOOLS"/akeys/etc/apk/keys/*.pub "$KEYS"/

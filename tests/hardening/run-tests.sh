@@ -119,6 +119,15 @@ check "a71-setup --defaults --no-install" 0 "$?"
 check "archive a71-setup produite" 1 "$([ -f "$OUT" ] && echo 1 || echo 0)"
 check "trace /etc/a71-install presente" 1 "$(tar -tzf "$OUT" 2>/dev/null | grep -c 'etc/a71-install$')"
 
+printf '\nDetection de blobs\n'
+check "depot sans blob" 0 "$("$ROOT/scripts/check-no-blobs.sh" >/dev/null 2>&1; echo $?)"
+mkdir -p "$TMP/blobs"
+printf 'firmware' >"$TMP/blobs/a615_zap.mbn"
+printf 'firmware' >"$TMP/blobs/image.mdt"
+check "blob .mbn refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blobs" >/dev/null 2>&1; echo $?)"
+rm -f "$TMP/blobs/a615_zap.mbn"
+check "blob .mdt refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blobs" >/dev/null 2>&1; echo $?)"
+
 printf '\n---------------------------------------------\n'
 printf 'Resultat garde-fous : %d reussite(s), %d echec(s)\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
