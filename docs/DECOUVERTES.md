@@ -51,6 +51,7 @@ Règles :
 | D-014 | DTB Android versionné et contrôle anti-blob | [V] |
 | D-015 | CI : ShellCheck 0.11 et permission `workflows` | [V] |
 | D-016 | Kexec / chargeur « BIOS » : ce qui est activé | [V] [N] |
+| D-017 | Adresses et absence de stockage dans uniLoader | [V] |
 
 ---
 
@@ -150,9 +151,10 @@ valeurs.
 
 - `0x80080000` (RAM basse) et `0xaa200000` (RAM haute) ont été testés comme
   adresses de chargement du noyau ;
-- l'audit historique cite `0xa4c00000`, `0xaa200000`, `0xa1c17000` pour
-  uniLoader, mais ces valeurs ne sont pas dans le dépôt ;
-- aucun candidat n'est confirmé.
+- les valeurs `0xa4c00000` (chargement uniLoader), `0xaa200000` (noyau) et
+  `0xa1c17000` (ramdisk) sont **confirmées dans la source publique**
+  d'uniLoader au commit `4c626a73…` (voir D-017) ;
+- elles restent **non mesurées au runtime** sur le téléphone.
 
 **Pour mesurer** (sur téléphone) : `cat /proc/iomem`, `dmesg | grep -i memory`,
 et instrumentation précoce d'uniLoader.
@@ -313,6 +315,28 @@ Mais :
 **Recommandation** : module-only d'abord, puis kexec (B) si l'itération noyau
 devient fréquente, chargeur disque (C) seulement si un menu multi-noyaux est
 nécessaire.
+
+## D-017 — Adresses et absence de stockage dans uniLoader
+
+**Confiance : [V]** — source publique clonée au commit épinglé.
+
+```text
+configs/a71_defconfig
+  CONFIG_TEXT_BASE     = 0xa4c00000
+  CONFIG_PAYLOAD_ENTRY = 0xaa200000
+  CONFIG_RAMDISK_ENTRY = 0xa1c17000
+```
+
+- `arch/aarch64/linker.lds.S` embarque le noyau, le DTB et le ramdisk dans les
+  sections `.kernel`, `.dtb`, `.ramdisk` ;
+- `arch/aarch64/load-kernel.c` copie le noyau à `0xaa200000`, le ramdisk à
+  `0xa1c17000`, puis saute dans le noyau ;
+- `board/samsung/board-a71.c` ne déclare qu'un `simplefb` ;
+- aucun pilote MMC/SDHCI, aucun système de fichiers, aucun accès carte SD.
+
+**Conséquence** : l'option C (chargeur de disque) n'est pas une configuration
+d'uniLoader, c'est du code nouveau. Voir
+[`DISK-BOOTLOADER.md`](DISK-BOOTLOADER.md).
 
 ---
 

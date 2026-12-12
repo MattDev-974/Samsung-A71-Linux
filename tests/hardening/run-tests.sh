@@ -134,6 +134,10 @@ check "blob .mbn refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blo
 rm -f "$TMP/blobs/a615_zap.mbn"
 check "blob .mdt refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blobs" >/dev/null 2>&1; echo $?)"
 
+printf '\nFormat de boot A71BOOT (prototype M0)\n'
+"$ROOT/tests/disk-bootloader/run-tests.sh" >/dev/null 2>&1
+check "packer A71BOOT et verification" 0 "$?"
+
 printf '\n---------------------------------------------\n'
 printf 'Resultat garde-fous : %d reussite(s), %d echec(s)\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ] || exit 1
