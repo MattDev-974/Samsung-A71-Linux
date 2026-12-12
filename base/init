@@ -1,4 +1,5 @@
 #!/bin/sh
+# PID 1 : pas de set -e, un echec de montage ne doit pas tuer init.
 # /init - PID 1 : monte les pseudo-systèmes puis laisse busybox init et OpenRC
 # prendre la main (/etc/inittab -> openrc sysinit/boot/default).
 #

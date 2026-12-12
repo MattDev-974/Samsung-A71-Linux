@@ -6,7 +6,7 @@
 # chroot / root privileges needed); post-install scripts are skipped and the
 # few bits they would normally do (sshd user, host keys, root password) are
 # done by hand below.
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 

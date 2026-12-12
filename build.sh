@@ -4,7 +4,7 @@
 #
 # Requirements: bash, make, gcc, bison, flex, openssl, cpio, gzip, python3,
 # curl, and an unprivileged user namespace (unshare -r works on most distros).
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")" && pwd)
 mkdir -p "$ROOT/out" "$ROOT/build"

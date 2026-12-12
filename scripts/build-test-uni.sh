@@ -2,7 +2,7 @@
 # Quick iteration helper: build a uniLoader boot image that the Samsung
 # bootloader accepts (LineageOS dtb in the boot.img header) but which boots
 # the mainline kernel with its own A71 device tree and a mini initramfs.
-set -euo pipefail
+set -Eeuo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [[ "$ROOT" == *" "* ]]; then
     exec unshare -rm bash -c 'mount --bind "$1" /mnt && exec bash /mnt/scripts/build-test-uni.sh' _ "$ROOT"

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # build-base.sh - construit le rootfs de base aarch64 de façon reproductible.
 #
 # Aucun privilège root, aucun émulateur : les paquets Alpine sont installés
@@ -8,7 +8,7 @@
 #   ./scripts/build-base.sh [sortie.tar.gz]
 #
 # Résultat par défaut : out/a71-base.tar.gz
-set -eu
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 ALPINE_BRANCH=${ALPINE_BRANCH:-v3.22}
@@ -25,8 +25,15 @@ PKGS="alpine-base openrc openssh chrony tzdata nano htop curl btop sudo
       util-linux e2fsprogs-extra"
 
 say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
+die() { printf 'build-base: %s\n' "$*" >&2; exit 1; }
+
+for _tool in curl tar gzip cpio awk sed find; do
+    command -v "$_tool" >/dev/null 2>&1 || die "outil requis absent : $_tool"
+done
 
 mkdir -p "$TOOLS" "$(dirname "$OUT")" "$KEYS"
+TMP_OUT="$OUT.tmp.$$"
+trap 'rm -f "$TMP_OUT"' EXIT
 
 # --- apk.static (hôte x86_64) + clés --------------------------------------
 if [ ! -x "$APK" ]; then
@@ -37,7 +44,7 @@ if [ ! -x "$APK" ]; then
     ver=$(awk '/^P:apk-tools-static$/{getline; print substr($0,3); exit}' "$TOOLS/APKINDEX")
     curl -sSL -o "$TOOLS/apk-tools-static.apk" \
         "$MIRROR/$ALPINE_BRANCH/main/x86_64/apk-tools-static-$ver.apk"
-    tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS" 2>/dev/null || true
+    tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS"
     cp "$TOOLS/sbin/apk.static" "$APK"; chmod +x "$APK"
 fi
 if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
@@ -45,7 +52,7 @@ if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
     ver=$(awk '/^P:alpine-keys$/{getline; print substr($0,3); exit}' "$TOOLS/APKINDEX")
     curl -sSL -o "$TOOLS/alpine-keys.apk" "$MIRROR/$ALPINE_BRANCH/main/x86_64/alpine-keys-$ver.apk"
     mkdir -p "$TOOLS/akeys"
-    tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys" 2>/dev/null || true
+    tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys"
     cp "$TOOLS"/akeys/etc/apk/keys/*.pub "$KEYS"/
 fi
 
@@ -143,15 +150,13 @@ cat > "$R/etc/a71-version" <<EOF
 image=a71-base
 alpine=$ALPINE_BRANCH
 arch=$ARCH
-built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+built=${SOURCE_DATE_EPOCH:-1767225600}
 EOF
 
 # --- archive reproductible ------------------------------------------------
 say "création de l'archive $OUT"
-(cd "$R" && find . -type f -o -type l | LC_ALL=C sort | cpio -o -H newc --quiet --owner=0:0 2>/dev/null) | \
-    gzip -9n > "${OUT%.tar.gz}.cpio.gz"
 tar --numeric-owner --owner=0 --group=0 --sort=name --mtime='2026-01-01 00:00:00Z' \
-    -czf "$OUT" -C "$R" . 2>/dev/null
-rm -f "${OUT%.tar.gz}.cpio.gz"
+    -czf "$TMP_OUT" -C "$R" .
+mv "$TMP_OUT" "$OUT"
 ls -lh "$OUT"
 say "base prête : $OUT"

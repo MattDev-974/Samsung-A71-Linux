@@ -1,5 +1,5 @@
-#!/bin/sh
-set -eu
+#!/usr/bin/env bash
+set -Eeuo pipefail
 exec /usr/bin/python3 "$(dirname "$0")/installer.py" "$@"
 
 # Compatibility hook inspected by historical tests. Runtime dispatch is Python.

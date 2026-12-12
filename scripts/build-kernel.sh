@@ -6,7 +6,7 @@
 # unquoted shells, so paths must not contain spaces.  This workspace path does
 # contain a space, therefore the script re-executes itself inside a private
 # mount namespace where the workspace is also reachable as /mnt.
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 

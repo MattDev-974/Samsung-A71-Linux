@@ -1,4 +1,5 @@
 #!/bin/sh
+# PID 1 de secours : pas de set -e, le script doit rester tolerant.
 # /init - PID 1 for the Galaxy A71 "minimum viable Linux" image.
 #
 # Everything lives in the initramfs: a shell on the framebuffer console, a
