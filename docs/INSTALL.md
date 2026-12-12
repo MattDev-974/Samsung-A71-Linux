@@ -6,10 +6,17 @@ fait que de la **configuration**, puis installe sur la cible. Après le flash du
 noyau, il n'y a plus rien à faire sur le téléphone.
 
 ```bash
-sudo ./scripts/a71-setup.sh            # interactif
-sudo ./scripts/a71-setup.sh --defaults # clé SSH de l'utilisateur, tout par défaut
-sudo ./scripts/a71-setup.sh --flash    # installe puis flashe le noyau
+sudo ./scripts/a71-setup.sh                      # interactif
+sudo ./scripts/a71-setup.sh --target /dev/sde    # cible explicite
+sudo ./scripts/a71-setup.sh --defaults --target /dev/sde  # tout par défaut
+sudo ./scripts/a71-setup.sh --flash --target /dev/sde     # installe puis flashe
+./scripts/a71-setup.sh --dry-run --target /dev/sde        # aucune écriture
 ```
+
+`--defaults` **exige** `--target` (ou `A71_TARGET_DEV`) : le script refuse
+désormais de deviner un disque. La cible est validée (disque amovible, non
+monté, différent du disque système), affichée avec modèle/taille, puis la
+saisie exacte de son chemin est exigée.
 
 ## Questions posées
 
@@ -31,7 +38,8 @@ au démarrage.
 
 ## Ce que produit l'assistant
 
-Un rootfs personnalisé (`work/a71-custom-rootfs.tar.gz`) puis son installation :
+Un rootfs personnalisé (`out/a71-custom-rootfs.tar.gz` par défaut, ou
+`A71_OUT`) puis son installation :
 
 - `/etc/ssh/sshd_config.d/10-a71.conf` généré selon les réponses ;
 - `/root/.ssh/authorized_keys` et, si demandé, celui de l'utilisateur ;
@@ -45,9 +53,9 @@ Un rootfs personnalisé (`work/a71-custom-rootfs.tar.gz`) puis son installation 
 ```bash
 A71_BASE=dist/a71-base.tar.gz \
 A71_OUT=/tmp/a71-rootfs.tar.gz \
-  ./scripts/a71-setup.sh --defaults --flash
+  ./scripts/a71-setup.sh --defaults --target /dev/sde --flash
 ```
 
 Variables utiles : `A71_BASE` (rootfs de base), `A71_OUT` (archive produite),
-`A71_BOOT` (image noyau), `HEIMDALL` (binaire), `A71_NO_INSTALL=1` (générer
-sans installer).
+`A71_BOOT` (image noyau), `HEIMDALL` (binaire), `A71_TARGET_DEV`,
+`A71_DRY_RUN=1`, `A71_NO_INSTALL=1` (générer sans installer).

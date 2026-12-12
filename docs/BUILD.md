@@ -18,7 +18,7 @@ que les scripts post-install feraient :
 | Étape rejouée | Détail |
 |---|---|
 | utilisateur `sshd` | `/etc/passwd`, `/etc/group`, `/var/empty` |
-| liens busybox | 518 applets (`/bin/ls`, `/sbin/init`, …) depuis `base/busybox-links.txt` |
+| liens busybox | 518 applets (`/bin/ls`, `/sbin/init`, …) depuis `scripts/data/busybox-links.txt` |
 | runlevels OpenRC | `sysinit` (devfs, dmesg, hwdrivers), `boot` (hostname, modules, syslog…), `default` (sshd, chronyd, crond, local, a71-*) |
 | dépôts + clés apk | `/etc/apk/repositories`, `/etc/apk/keys` |
 | certificats | bundle CA + `/etc/ssl/cert.pem` (sinon TLS échoue) |
@@ -33,13 +33,16 @@ base/etc/local.d/10-a71-rescue.start        filet de sécurité (sshd)
 base/etc/modules                 rtc-pm8xxx
 base/etc/ssl/…                   bundle CA + cert.pem
 base/lib/modules/<kernel>/       rtc + wifi (14 modules)
-base/busybox-links.txt           applets busybox
+scripts/data/busybox-links.txt   applets busybox
 ```
 
-Paquets : `alpine-base openrc openssh chrony tzdata nano htop curl btop sudo
-ca-certificates dnsmasq musl-locales ncurses-terminfo e2fsprogs util-linux`.
+Paquets : versions exactes listées dans `configs/alpine-packages.lock`
+(Alpine 3.22.8). Les outils `apk.static`/`alpine-keys` et leurs SHA-256 sont
+dans `configs/alpine-tools.lock`.
 
-Archive déterministe : `--owner=0 --group=0 --sort=name --mtime` fixe.
+Archive déterministe : `--owner=0 --group=0 --sort=name --mtime` fixe,
+`SOURCE_DATE_EPOCH` pour `/etc/a71-version`, et mode `04111` forcé pour
+`bin/bbsuid`. Voir [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md).
 
 ## 2. L'image (`scripts/a71-setup.sh`)
 
