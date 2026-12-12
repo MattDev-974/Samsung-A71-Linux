@@ -41,7 +41,7 @@ EOF
         --card) [ $# -ge 2 ] || usage_error "--card"; CARD=$2; shift ;;
         --initramfs) [ $# -ge 2 ] || usage_error "--initramfs"; INITRAMFS=$2; shift ;;
         --base) [ $# -ge 2 ] || usage_error "--base"; BASE=$2; shift ;;
-        --boot-image) [ $# -ge 2 ] || usage_error "--boot-image"; BOOT_IMAGE=$2; shift ;;
+        --boot-image) [ $# -ge 2 ] || usage_error "--boot-image"; BOOT_IMAGE=$2; : "$BOOT_IMAGE"; shift ;;
         --historical) [ $# -ge 2 ] || usage_error "--historical"; HISTORICAL=$2; shift ;;
         --android-dtb) [ $# -ge 2 ] || usage_error "--android-dtb"; ANDROID_DTB=$2; shift ;;
         --analysis) [ $# -ge 2 ] || usage_error "--analysis"; ANALYSIS_DIR=$2; shift ;;
@@ -103,10 +103,8 @@ if [ -f "$CARD" ]; then
 fi
 if [ ! -x "$ROOTFS/init" ]; then
     add "ROOT_IDENTIFIER_MISMATCH" "rootfs cible sans /init ; selecteur exige /newroot/init"
-    SD_READY=0
 else
     add "READY_FOR_SD_MODE_TEST" "rootfs cible contient /init"
-    SD_READY=1
 fi
 
 # 4. USB : historique complet, cible sans serveur DHCP.

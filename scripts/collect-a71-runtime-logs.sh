@@ -31,6 +31,7 @@ done
 [ -n "$OUT" ] || { usage >&2; exit 2; }
 [ -d "$ROOTFS" ] || die "rootfs absent"
 ROOTFS=$(cd "$ROOTFS" && pwd -P)
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -L "$ROOTFS/init" ] && [ "$(readlink "$ROOTFS/init")" = "/sbin/init" ] ||
     die "rootfs incompatible: /init -> /sbin/init absent"
 VER=$(tr -d '\r\n' <"$ROOTFS/etc/alpine-release" 2>/dev/null || true)

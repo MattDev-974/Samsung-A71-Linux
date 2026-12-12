@@ -459,6 +459,7 @@ if [ -n "$(ls -A "$OUT_DIR" 2>/dev/null)" ]; then
         fail "$EXIT_OUTPUT" "output" "sortie non vide (utilise --force)"
     fi
     # gardes re-verifiees avant toute suppression
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -n "$OUT_DIR" ] && [ "$OUT_DIR" != "/" ] && [ -d "$OUT_DIR" ] || fail "$EXIT_OUTPUT" "output" "sortie invalide"
     case "$OUT_DIR" in
         "$KERNEL_SOURCE"/* | "$TOOLCHAIN_ROOT"/* | "$REPO_ROOT") fail "$EXIT_OUTPUT" "output" "suppression dangereuse refusee" ;;

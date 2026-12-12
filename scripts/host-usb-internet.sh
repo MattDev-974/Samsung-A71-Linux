@@ -51,7 +51,9 @@ if [ "$MODE" = stop ]; then
     nft delete table ip "$TABLE" 2>/dev/null || true
     if [ -f "$STATE" ]; then
         saved=$(cat "$STATE" 2>/dev/null || echo "")
+        # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
         [ "$saved" = 0 ] && sysctl -w net.ipv4.ip_forward=0 >/dev/null || true
+        # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
         [ "$saved" = 1 ] && sysctl -w net.ipv4.ip_forward=1 >/dev/null || true
         rm -f "$STATE"
     fi

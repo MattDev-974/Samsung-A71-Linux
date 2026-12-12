@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-rootfs-functional.sh - rootfs fonctionnel Alpine aarch64 a partir de
@@ -141,7 +142,7 @@ APK_BIN="$APK_ROOT/sbin/apk"
 
 KEYS_DIR="$ROOTFS_IN/etc/apk/keys"
 [ -d "$KEYS_DIR" ] || die_code "$EXIT_INPUT" "cles apk absentes du rootfs d'entree"
-[ "$(ls -1 "$KEYS_DIR"/*.rsa.pub 2>/dev/null | wc -l)" -ge 1 ] ||
+[ "$(find "$KEYS_DIR" -maxdepth 1 -type f -name '*.rsa.pub' 2>/dev/null | wc -l)" -ge 1 ] ||
     die_code "$EXIT_INPUT" "aucune cle apk"
 
 case "$OUT_DIR" in /*) ;; *) OUT_DIR="$PWD/$OUT_DIR" ;; esac
@@ -286,6 +287,7 @@ rc-update add sshd default 2>/dev/null || true
 EOF
 chmod 755 "$WORK/etc/local.d/firstboot.start"
 printf 'rc_verbose=yes\n' >"$WORK/etc/conf.d/local"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -e "$WORK/etc/init.d/local" ] &&
     ln -sfn /etc/init.d/local "$WORK/etc/runlevels/default/local" 2>/dev/null || true
 
@@ -318,12 +320,14 @@ elif [ -e "$WORK/init" ]; then
 else
     ln -s /sbin/init "$WORK/init" || die_code "$EXIT_FINAL" "creation de /init impossible"
 fi
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -L "$WORK/init" ] && [ "$(readlink "$WORK/init")" = "/sbin/init" ] ||
     die_code "$EXIT_FINAL" "/init n'est pas le lien exact /sbin/init"
 if [ -L "$WORK/sbin/init" ]; then
     [ "$(readlink "$WORK/sbin/init")" = "/bin/busybox" ] ||
         die_code "$EXIT_FINAL" "/sbin/init ne pointe pas vers /bin/busybox"
 else
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$WORK/sbin/init" ] && [ -x "$WORK/sbin/init" ] ||
         die_code "$EXIT_FINAL" "/sbin/init absent ou non executable"
 fi

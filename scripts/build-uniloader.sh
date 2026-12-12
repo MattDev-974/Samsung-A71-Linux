@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-uniloader.sh - compile uniLoader epingle, deux fois, sans boot.img (G1).
@@ -21,8 +22,6 @@
 
 set -Eeuo pipefail
 
-SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 PROG=$(basename "$0")
 
 EXIT_OK=0
@@ -99,6 +98,7 @@ done
 [ -n "$INITRAMFS" ] || usage_error "--initramfs est obligatoire"
 [ -n "$OUT_DIR" ] || usage_error "--output est obligatoire"
 case "$JOBS" in '' | *[!0-9]*) usage_error "--jobs doit etre un entier" ;; esac
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$JOBS" -ge 1 ] && [ "$JOBS" -le 128 ] || usage_error "--jobs hors limites"
 
 [ -d "$SOURCE" ] || die_code "$EXIT_INPUT" "source absente"
@@ -235,8 +235,10 @@ build_one build-b
 # --- Verifications de sortie ---------------------------------------------
 for label in build-a build-b; do
     dir="$BUILD_ROOT/$label"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$dir/uniLoader" ] && [ ! -L "$dir/uniLoader" ] ||
         die_code "$EXIT_VERIFY" "sortie non reguliere ($label)"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$dir/uniLoader.o" ] && [ ! -L "$dir/uniLoader.o" ] ||
         die_code "$EXIT_VERIFY" "uniLoader.o non regulier ($label)"
     file "$dir/uniLoader" | grep -q 'Linux kernel ARM64 boot executable Image' ||
@@ -284,7 +286,6 @@ cp -a "$BUILD_ROOT/build-a/uniLoader.gz" "$OUT_DIR/artifacts/uniLoader.gz"
 
 OUT_SHA=$(hash_of "$OUT_DIR/artifacts/uniLoader")
 OUT_GZ_SHA=$(hash_of "$OUT_DIR/artifacts/uniLoader.gz")
-OUT_O_SHA=$(hash_of "$OUT_DIR/artifacts/uniLoader.o")
 OUT_SIZE=$(size_of "$OUT_DIR/artifacts/uniLoader")
 OUT_GZ_SIZE=$(size_of "$OUT_DIR/artifacts/uniLoader.gz")
 

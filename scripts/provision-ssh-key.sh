@@ -41,12 +41,14 @@ done
 [ -d "$ROOTFS" ] || die "rootfs absent"
 ROOTFS=$(cd "$ROOTFS" && pwd -P) || die "rootfs inaccessible"
 case "$ROOTFS" in /dev/*) die "refus d'un chemin /dev" ;; esac
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -L "$ROOTFS/init" ] && [ "$(readlink "$ROOTFS/init")" = "/sbin/init" ] ||
     die "rootfs incompatible: /init -> /sbin/init absent"
 VERSION=$(tr -d '\r\n' <"$ROOTFS/etc/alpine-release" 2>/dev/null || true)
 [ "$VERSION" = "3.22.7" ] || die "version Alpine inattendue : ${VERSION:-absente}"
 [ -f "$ROOTFS/etc/ssh/sshd_config" ] || die "sshd_config absent"
 [ -f "$ROOTFS/reports/ownership-manifest.txt" ] || die "manifeste de proprietaires absent"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$KEYFILE" ] && [ ! -L "$KEYFILE" ] || die "cle publique absente, non reguliere ou symlink"
 [ "$(stat -c '%s' "$KEYFILE")" -le 16384 ] || die "cle publique trop volumineuse"
 

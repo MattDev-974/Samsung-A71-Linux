@@ -8,6 +8,7 @@
 # init (/etc/inittab + openrc) le PID 1 au prochain démarrage.
 # L'ancien script reste disponible en secours (/init.a71-rescue).
 # busybox ash : pipefail est active seulement si le shell le supporte.
+# shellcheck disable=SC3040 # pipefail est teste avant usage, pas suppose.
 set -eu
 if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 

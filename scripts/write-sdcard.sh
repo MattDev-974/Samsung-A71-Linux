@@ -120,6 +120,7 @@ SIZE=${LSF[5]}; MODEL=${LSF[6]}; SERIAL=${LSF[7]}; TRAN=${LSF[8]}; MOUNTPOINTS=$
 [ "$RM" = "1" ] || fail "$EXIT_GUARD" "RM=$RM (attendu 1)"
 [ "$RO" = "0" ] || fail "$EXIT_GUARD" "RO=$RO (attendu 0)"
 case "$SIZE" in '' | *[!0-9]*) fail "$EXIT_GUARD" "taille cible illisible" ;; esac
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$SIZE" -ge "$MIN_SIZE" ] && [ "$SIZE" -le "$MAX_SIZE" ] ||
     fail "$EXIT_GUARD" "taille cible hors plage : $SIZE"
 [ "$MAJMIN" = "$EXPECTED_MAJMIN" ] ||
@@ -205,6 +206,7 @@ PY
 IFS=$'\t' read -r TABLE_LABEL SECTOR_SIZE PART_START PART_SIZE PART_OFFSET_BYTES PART_SIZE_BYTES <<<"$TABLE_FIELDS"
 [ "$TABLE_LABEL" = "dos" ] || fail "$EXIT_IMAGE" "table: label $TABLE_LABEL != dos"
 [ "$SECTOR_SIZE" = "512" ] || fail "$EXIT_IMAGE" "table: sector-size $SECTOR_SIZE != 512"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$PART_START" -ge 2048 ] && [ $((PART_START % 2048)) -eq 0 ] ||
     fail "$EXIT_IMAGE" "table: partition non alignee sur 1 MiB (start=$PART_START)"
 [ "$PART_SIZE" -gt 0 ] || fail "$EXIT_IMAGE" "table: taille de partition nulle"
@@ -221,11 +223,13 @@ umask 077
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/a71-write-XXXXXXXX") ||
     fail "$EXIT_IMAGE" "extraction: temporaire impossible"
 trap 'rm -rf "$TMP_DIR"' EXIT
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -d "$TMP_DIR" ] && [ ! -L "$TMP_DIR" ] ||
     fail "$EXIT_IMAGE" "extraction: temporaire non regulier"
 PART_FILE="$TMP_DIR/partition.ext4"
 dd if="$IMAGE" of="$PART_FILE" bs=512 skip="$PART_START" count="$PART_SIZE" status=none ||
     fail "$EXIT_IMAGE" "extraction: dd de la partition a echoue"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$PART_FILE" ] && [ ! -L "$PART_FILE" ] ||
     fail "$EXIT_IMAGE" "extraction: fichier de partition absent"
 EXTRACT_SIZE=$(stat -c '%s' "$PART_FILE")

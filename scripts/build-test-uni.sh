@@ -5,6 +5,7 @@
 set -Eeuo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 if [[ "$ROOT" == *" "* ]]; then
+    # shellcheck disable=SC2016 # $1 est expanse par le bash interieur
     exec unshare -rm bash -c 'mount --bind "$1" /mnt && exec bash /mnt/scripts/build-test-uni.sh' _ "$ROOT"
 fi
 TC="$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux-gnu-"

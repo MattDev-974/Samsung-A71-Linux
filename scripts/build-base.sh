@@ -59,11 +59,12 @@ fi
 # --- paquets ---------------------------------------------------------------
 say "installation des paquets $ARCH dans $R"
 rm -rf "$R"; mkdir -p "$R"
+read -r -a PKG_ARRAY <<<"$PKGS"
 "$APK" --root "$R" --arch "$ARCH" --initdb --allow-untrusted -U --no-scripts \
     --keys-dir "$KEYS" \
     --repository "$MIRROR/$ALPINE_BRANCH/main" \
     --repository "$MIRROR/$ALPINE_BRANCH/community" \
-    add $PKGS 2>&1 | tail -3
+    add "${PKG_ARRAY[@]}" 2>&1 | tail -3
 
 # --- rejeu des scripts post-install ---------------------------------------
 say "post-installation (utilisateurs, runlevels, dépôts)"

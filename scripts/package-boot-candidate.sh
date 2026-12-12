@@ -90,7 +90,9 @@ STATUS=$(sed -n 's/^status=//p' "$TMP/contract.txt" | head -1)
     exit 1
 }
 [ -n "$PART_SIZE" ] || die 3 "taille de partition absente"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$STOCK" ] && [ ! -L "$STOCK" ] || die 3 "stock boot absent"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$UNILOADER" ] && [ ! -L "$UNILOADER" ] || die 3 "uniLoader absent"
 
 if [ -e "$OUT" ]; then
@@ -101,6 +103,7 @@ if [ -e "$OUT" ]; then
 fi
 python3 "$REPO_ROOT/scripts/package_boot.py" "$STOCK" "$UNILOADER" "$OUT" ||
     die 4 "construction candidate impossible"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$OUT" ] && [ ! -L "$OUT" ] || die 4 "candidat non regulier"
 [ "$(stat -c '%s' "$OUT")" -le "$PART_SIZE" ] || die 5 "candidat > partition"
 

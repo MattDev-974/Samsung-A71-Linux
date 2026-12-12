@@ -25,6 +25,8 @@ REPO_ROOT=$(cd "$COMMON_DIR/.." && pwd)
 WORK_DIR="${A71_WORK_DIR:-$REPO_ROOT/work}"
 CACHE_DIR="${A71_CACHE_DIR:-$REPO_ROOT/.cache}"
 OUT_DIR="${A71_OUT_DIR:-$WORK_DIR/output}"
+# Variables publiques lues par les appelants de cette bibliotheque.
+export CACHE_DIR OUT_DIR
 LOG_DIR="${A71_LOG_DIR:-$WORK_DIR/logs}"
 MANIFEST="${A71_MANIFEST:-$REPO_ROOT/manifest.yaml}"
 
@@ -309,6 +311,7 @@ log_file() {
 #
 # Codes de retour : 0 = succes ; 1 = cle absente (get) ; 3 = invalide.
 
+# shellcheck disable=SC2016 # programme awk : $0 et $1 appartiennent a awk
 __A71_MANIFEST_AWK='
 function fail(lineno, msg) {
     if (errmsg == "") errmsg = "ligne " lineno ": " msg

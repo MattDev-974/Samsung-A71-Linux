@@ -9,6 +9,7 @@ set -Eeuo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 if [[ "$ROOT" == *" "* ]]; then
+    # shellcheck disable=SC2016 # $1 est expanse par le bash interieur
     exec unshare -rm bash -c 'mount --bind "$1" /mnt && exec bash /mnt/scripts/build-boot.sh' _ "$ROOT"
 fi
 

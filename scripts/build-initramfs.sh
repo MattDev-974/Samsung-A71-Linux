@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-initramfs.sh - initramfs cpio newc reproductible pour le Galaxy A71 (F1).
@@ -80,6 +81,7 @@ done
 [ -n "$OUT_DIR" ] || usage_error "--output est obligatoire"
 [ -n "$EPOCH" ] || usage_error "--source-date-epoch est obligatoire"
 if [ -n "$FIRMWARE" ]; then
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$FIRMWARE" ] && [ ! -L "$FIRMWARE" ] || die_code "$EXIT_INPUT" "firmware absent ou symlink"
     [ "$(stat -c '%s' "$FIRMWARE")" = 34188 ] || die_code "$EXIT_INPUT" "taille firmware != 34188"
     [ "$(sha256sum "$FIRMWARE" | awk '{print $1}')" = "$FW_SHA" ] || die_code "$EXIT_INPUT" "hash firmware incorrect"
@@ -148,6 +150,7 @@ PY
 [ "$(stat -c '%a' "$ROOTFS/bin/busybox")" = "755" ] ||
     die_code "$EXIT_INPUT" "BusyBox n'est pas en 0755"
 if [ -e "$ROOTFS/init" ] || [ -L "$ROOTFS/init" ]; then
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -L "$ROOTFS/init" ] && [ "$(readlink "$ROOTFS/init")" = "/sbin/init" ] ||
         die_code "$EXIT_INPUT" "rootfs: /init incompatible avec le contrat"
 fi
