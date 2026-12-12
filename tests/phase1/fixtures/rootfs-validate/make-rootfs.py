@@ -52,7 +52,7 @@ def build(root, release):
                  "var/tmp", "dev", "reports"):
         os.makedirs(os.path.join(root, name), exist_ok=True)
 
-    write(os.path.join(root, "etc/alpine-release"), b"3.22.7\n")
+    write(os.path.join(root, "etc/alpine-release"), b"3.22.8\n")
     write(os.path.join(root, "etc/apk/arch"), b"aarch64\n")
     write(os.path.join(root, "etc/apk/repositories"),
           b"https://dl-cdn.alpinelinux.org/alpine/v3.22/main\n"

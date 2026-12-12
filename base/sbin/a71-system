@@ -1,4 +1,5 @@
 #!/bin/sh
+# PID 1 de secours : pas de set -e, le script doit rester tolerant.
 # /init - PID 1 for the Galaxy A71 "minimum viable Linux" image.
 #
 # Everything lives in the initramfs: a shell on the framebuffer console, a
@@ -115,16 +116,9 @@ cat <<EOF
   ssh     : ssh root@172.16.42.1  (USB RNDIS)
             ssh root@172.16.43.1  (USB CDC-ECM)
   wifi    : wifi-connect "<SSID>" "<password>"
-  usb ifs : $(ls /sys/class/net 2>/dev/null | tr '\n' ' ')
+  usb ifs : $(printf '%s\n' /sys/class/net/* | sed 's|.*/||' | tr '\n' ' ')
 
 EOF
-
-# PID 1: reap children forever.
-while true; do
-    wait
-done
-
-
 
 # --- first boot configuration --------------------------------------------
 if [ -x /etc/a71-firstboot.sh ] && [ -f /etc/a71-firstboot ]; then
@@ -173,3 +167,7 @@ fi
     done
 ) &
 
+# PID 1: reap children forever (jamais avant les taches de demarrage).
+while true; do
+    wait
+done

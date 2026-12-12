@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
 description="Set the clock over NTP (by IP: no DNS, no TLS) and store it in the RTC"
 
 depend() {

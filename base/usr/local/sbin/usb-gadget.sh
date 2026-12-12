@@ -4,7 +4,9 @@
 # The host operating system gets a new Ethernet interface; the phone answers
 # DHCP on 172.16.42.0/24 (RNDIS interface) and 172.16.43.0/24 (ECM interface)
 # and runs sshd, so `ssh root@172.16.42.1` works on Linux, macOS and Windows.
-set -e
+set -eu
+# shellcheck disable=SC3040 # pipefail est teste avant usage
+if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 
 CFS=/sys/kernel/config
 G=$CFS/usb_gadget/a71
@@ -76,8 +78,8 @@ stop() {
     echo "usb gadget stopped"
 }
 
-case "$1" in
+case "${1:-}" in
     start) start ;;
     stop) stop ;;
-    *) echo "usage: $0 start|stop" ;;
+    *) echo "usage: $0 start|stop" >&2; exit 2 ;;
 esac

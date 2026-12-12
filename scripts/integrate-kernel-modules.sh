@@ -143,6 +143,7 @@ case "$ROOTFS_BASE" in "$OUT_DIR"/*) die_code "$EXIT_OUTPUT" "rootfs de base dan
 case "$OUT_DIR" in "$KERNEL_BUILD"/*) die_code "$EXIT_OUTPUT" "sortie dans le build noyau" ;; esac
 if [ -n "$(ls -A "$OUT_DIR" 2>/dev/null)" ]; then
     [ "$FORCE" = "1" ] || die_code "$EXIT_OUTPUT" "sortie non vide (utilise --force)"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ "$OUT_DIR" != "/" ] && [ "$OUT_DIR" != "$ROOTFS_BASE" ] || die_code "$EXIT_OUTPUT" "suppression dangereuse refusee"
     find "$OUT_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || die_code "$EXIT_OUTPUT" "nettoyage impossible"
 fi

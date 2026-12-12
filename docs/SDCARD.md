@@ -49,7 +49,7 @@ Résumé :
 lsblk -b -o NAME,PATH,MAJ:MIN,RM,RO,TYPE,SIZE,MODEL,SERIAL,TRAN,MOUNTPOINTS /dev/sde
 sudo ./scripts/write-sdcard.sh --image work/sdcard/a71-sd.img --device /dev/sde --verify-only
 sudo ./scripts/write-sdcard.sh --image work/sdcard/a71-sd.img --device /dev/sde
-# confirmation exacte : ECRIRE /dev/sde
+# confirmation exacte : taper /dev/sde
 ```
 
 Le script refuse `/dev/sda`, `/dev/sdb`, `/dev/sdc`, `/dev/nvme*`,

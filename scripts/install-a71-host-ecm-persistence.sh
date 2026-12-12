@@ -17,6 +17,7 @@ DRIVER=$(ethtool -i "$IFACE" 2>/dev/null | awk -F': ' '/^driver:/{print $2; exit
 if [ "$MODE" = status ]; then
     nmcli -t -f NAME,DEVICE,STATE connection show 2>/dev/null | grep "^$PROFILE:$IFACE:" || echo "profil absent"
     ip -4 -o addr show dev "$IFACE" || true
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$STATE" ] && cat "$STATE" || true
     exit 0
 fi
@@ -29,6 +30,7 @@ fi
 if [ "$MODE" = uninstall ]; then
     if [ -f "$STATE" ]; then
         old=$(awk -F= '$1=="old_name"{print $2}' "$STATE")
+        # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
         [ -n "$old" ] && nmcli connection modify "$old" connection.autoconnect yes >/dev/null 2>&1 || true
         rm -f "$STATE"
     fi

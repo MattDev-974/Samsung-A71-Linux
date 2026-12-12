@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-sd-image.sh - image disque MBR a une partition Linux (H3).
@@ -10,8 +11,6 @@
 
 set -Eeuo pipefail
 
-SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
 PROG=$(basename "$0")
 
 EXIT_OK=0
@@ -174,11 +173,12 @@ PY
         die_code "$EXIT_VERIFY" "/sbin/init absent de la partition extraite"
     # Contenu critique relu dans l'image extraite.
     for pair in "/bin/busybox 0755" "/bin/bbsuid 04111" "/bin/mount 04755" "/bin/umount 04755" "/etc/passwd 0644" "/etc/shadow 0640" "/root 0700" "/tmp 01777" "/var/tmp 01777"; do
-        set -- $pair
-        debugfs -R "stat $1" "$extract" 2>/dev/null | grep -Eq "Mode:[[:space:]]+$2" ||
-            die_code "$EXIT_VERIFY" "mode extrait $1"
+        path=${pair%% *}
+        mode=${pair##* }
+        debugfs -R "stat $path" "$extract" 2>/dev/null | grep -Eq "Mode:[[:space:]]+$mode" ||
+            die_code "$EXIT_VERIFY" "mode extrait $path"
     done
-    [ "$(debugfs -R 'cat /etc/alpine-release' "$extract" 2>/dev/null | tr -d '\r\n')" = "3.22.7" ] ||
+    [ "$(debugfs -R 'cat /etc/alpine-release' "$extract" 2>/dev/null | tr -d '\r\n')" = "3.22.8" ] ||
         die_code "$EXIT_VERIFY" "version Alpine extraite"
     [ "$(debugfs -R 'cat /etc/hostname' "$extract" 2>/dev/null | tr -d '\r\n')" = "a71" ] ||
         die_code "$EXIT_VERIFY" "hostname extrait"

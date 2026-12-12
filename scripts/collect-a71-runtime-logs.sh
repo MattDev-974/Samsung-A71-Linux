@@ -31,10 +31,11 @@ done
 [ -n "$OUT" ] || { usage >&2; exit 2; }
 [ -d "$ROOTFS" ] || die "rootfs absent"
 ROOTFS=$(cd "$ROOTFS" && pwd -P)
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -L "$ROOTFS/init" ] && [ "$(readlink "$ROOTFS/init")" = "/sbin/init" ] ||
     die "rootfs incompatible: /init -> /sbin/init absent"
 VER=$(tr -d '\r\n' <"$ROOTFS/etc/alpine-release" 2>/dev/null || true)
-[ "$VER" = "3.22.7" ] || die "version Alpine inattendue : ${VER:-absente}"
+[ "$VER" = "3.22.8" ] || die "version Alpine inattendue : ${VER:-absente}"
 LABEL=$(findmnt -n -o LABEL --target "$ROOTFS" 2>/dev/null || true)
 [ -z "$LABEL" ] || [ "$LABEL" = "A71ROOT" ] || die "label inattendu : $LABEL"
 case "$OUT" in /*) ;; *) OUT="$PWD/$OUT" ;; esac

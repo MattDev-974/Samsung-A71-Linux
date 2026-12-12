@@ -1,4 +1,5 @@
 #!/bin/sh
+# PID 1 de l initramfs : pas de set -e, chaque etape de montage a son repli.
 # a71 mode selector (PID 1 of the initramfs)
 #
 # Reads /a71.mode from the SD card:

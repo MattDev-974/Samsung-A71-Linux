@@ -2,7 +2,7 @@
 # Reproduction hors appareil d'un boot Android v2 RESEARCH_ONLY, NOT_FLASHABLE.
 set -Eeuo pipefail
 usage(){ echo "usage: $0 --reference FILE --kernel FILE --ramdisk FILE --dtb FILE --output FILE --expected SHA256 [--allow-kernel-size-change]"; }
-REF= KERNEL= RAMDISK= DTB= OUT= EXPECTED= ALLOW_KERNEL_SIZE=0
+REF="" KERNEL="" RAMDISK="" DTB="" OUT="" EXPECTED="" ALLOW_KERNEL_SIZE=0
 while [ $# -gt 0 ]; do
  case "$1" in
   --reference) REF=$2; shift;; --kernel) KERNEL=$2; shift;;
@@ -12,6 +12,7 @@ while [ $# -gt 0 ]; do
   -h|--help) usage; exit 0;; *) usage; exit 2;;
  esac; shift
 done
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -n "$REF" ] && [ -n "$KERNEL" ] && [ -n "$RAMDISK" ] && [ -n "$DTB" ] && [ -n "$OUT" ] && [ -n "$EXPECTED" ] || { usage; exit 2; }
 for f in "$REF" "$KERNEL" "$RAMDISK" "$DTB"; do
  [ -f "$f" ] || { echo "entrée absente: $f" >&2; exit 3; }

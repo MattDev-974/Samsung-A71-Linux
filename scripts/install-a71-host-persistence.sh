@@ -13,11 +13,13 @@ case "$MODE" in install|uninstall|status) ;; -h|--help) usage; exit 0 ;; *) usag
 command -v nmcli >/dev/null || die "nmcli absent" 3
 ip link show "$IFACE" >/dev/null 2>&1 || die "interface $IFACE absente" 4
 # Refuser une interface qui porte déjà un autre rôle que le lien A71.
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 ip -4 -o addr show dev "$IFACE" 2>/dev/null | awk '{print $4}' | grep -qvE '^(172\.16\.42\.2/24)?$' && \
     ip -4 -o addr show dev "$IFACE" 2>/dev/null | grep -q '172\.16\.4[23]\.' || true
 if [ "$MODE" = status ]; then
     nmcli -t -f NAME,DEVICE,TYPE connection show 2>/dev/null | grep "^$PROFILE:$IFACE:" || echo "profil absent"
     ip -4 -o addr show dev "$IFACE" 2>/dev/null || true
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$STATE" ] && cat "$STATE" || true
     exit 0
 fi
@@ -31,6 +33,7 @@ if [ "$MODE" = uninstall ]; then
     if [ "$DRY" = 1 ]; then echo "nmcli connection delete $PROFILE"; exit 0; fi
     if [ -f "$STATE" ]; then
         old=$(awk -F= '$1=="old_name"{print $2}' "$STATE")
+        # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
         [ -n "$old" ] && nmcli connection modify "$old" connection.autoconnect yes >/dev/null 2>&1 || true
         rm -f "$STATE"
     fi

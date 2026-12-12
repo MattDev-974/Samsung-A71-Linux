@@ -179,6 +179,7 @@ if [ -e "$DEST" ]; then
     if [ "$FORCE" != "1" ]; then
         die_code "$EXIT_OUTPUT" "destination deja presente (utilise --force)"
     fi
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -n "$DEST" ] && [ "$DEST" != "/" ] && [ "$DEST" != "$WORK_DIR" ] || die_code "$EXIT_OUTPUT" "destination dangereuse"
     case "$DEST" in
         "$ROOTFS_DIR"/rootfs-base) ;;
@@ -412,6 +413,7 @@ if [ -L "$DEST/bin/sh" ]; then
             sh_rel=${SH_TARGET#/}
             ;;
         *)
+            # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
             sh_rel=$(cd "$DEST/bin" && realpath -m -- "$SH_TARGET" 2>/dev/null || true)
             case "$sh_rel" in
                 "$DEST"/*) sh_rel=${sh_rel#"$DEST"/} ;;

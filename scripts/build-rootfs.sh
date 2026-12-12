@@ -6,11 +6,12 @@
 # chroot / root privileges needed); post-install scripts are skipped and the
 # few bits they would normally do (sshd user, host keys, root password) are
 # done by hand below.
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 if [[ "$ROOT" == *" "* ]]; then
+    # shellcheck disable=SC2016 # $1 est expanse par le bash interieur
     exec unshare -rm bash -c 'mount --bind "$1" /mnt && exec bash /mnt/scripts/build-rootfs.sh' _ "$ROOT"
 fi
 
@@ -20,7 +21,7 @@ TOOLS="$ROOT/build/tools/$ALPINE_BRANCH"
 R="$ROOT/build/rootfs"
 KEYS="$TOOLS/alpine-keys"
 APK="$TOOLS/apk.static"
-ROOT_PASSWORD=${ROOT_PASSWORD:-a71}
+ROOT_PASSWORD=${ROOT_PASSWORD:-}
 
 mkdir -p "$TOOLS" "$ROOT/out" "$KEYS"
 
@@ -105,8 +106,8 @@ chmod 0755 "$R/var/empty"
 chmod 0700 "$R/root"
 
 cat > "$R/etc/ssh/sshd_config.d/10-a71.conf" <<'EOF'
-PermitRootLogin yes
-PasswordAuthentication yes
+PermitRootLogin prohibit-password
+PasswordAuthentication no
 PermitEmptyPasswords no
 UseDNS no
 X11Forwarding no
@@ -116,15 +117,23 @@ if ! grep -q '^Include /etc/ssh/sshd_config.d' "$R/etc/ssh/sshd_config"; then
     sed -i '1i Include /etc/ssh/sshd_config.d/*.conf' "$R/etc/ssh/sshd_config"
 fi
 
-# host keys generated on the build machine (no entropy stall on first boot)
+# Aucune cle privee hote n'est generee ici : elle serait partagee par toutes
+# les images. Generer les cles au premier demarrage (voir
+# scripts/build-rootfs-functional.sh) ou les fournir via l'overlay prive.
 rm -f "$R"/etc/ssh/ssh_host_*
-ssh-keygen -q -A -f "$R" >/dev/null
 
-# root password (SHA-512 crypt)
-hash=$(openssl passwd -6 "$ROOT_PASSWORD")
-awk -v h="$hash" 'BEGIN{FS=OFS=":"} $1=="root"{$2=h} {print}' \
-    "$R/etc/shadow" > "$R/etc/shadow.new"
-mv "$R/etc/shadow.new" "$R/etc/shadow"
+# Mot de passe root : verrouille par defaut. Un mot de passe explicite
+# (ROOT_PASSWORD) est hache via stdin, jamais en argument de commande.
+if [ -n "$ROOT_PASSWORD" ]; then
+    hash=$(printf '%s\n' "$ROOT_PASSWORD" | openssl passwd -6 -stdin)
+    awk -v h="$hash" 'BEGIN{FS=OFS=":"} $1=="root"{$2=h} {print}' \
+        "$R/etc/shadow" > "$R/etc/shadow.new"
+    mv "$R/etc/shadow.new" "$R/etc/shadow"
+else
+    awk 'BEGIN{FS=OFS=":"} $1=="root"{$2="*"} {print}' \
+        "$R/etc/shadow" > "$R/etc/shadow.new"
+    mv "$R/etc/shadow.new" "$R/etc/shadow"
+fi
 chmod 0600 "$R/etc/shadow"
 
 # --- overlay --------------------------------------------------------------
@@ -151,4 +160,4 @@ echo ">> packing initramfs"
 ( cd "$R" && find . -print0 | cpio --null --owner 0:0 -o -H newc 2>/dev/null | gzip -9 ) \
     > "$ROOT/out/initramfs.cpio.gz"
 ls -lh "$ROOT/out/initramfs.cpio.gz"
-echo ">> done: out/initramfs.cpio.gz (root password: $ROOT_PASSWORD)"
+echo ">> done: out/initramfs.cpio.gz (root verrouille par defaut ; configurer via a71-setup.sh)"

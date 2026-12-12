@@ -7,9 +7,17 @@
 # Installe OpenRC, convertit le script d'init en services, et fait de busybox
 # init (/etc/inittab + openrc) le PID 1 au prochain démarrage.
 # L'ancien script reste disponible en secours (/init.a71-rescue).
+# busybox ash : pipefail est active seulement si le shell le supporte.
+# shellcheck disable=SC3040 # pipefail est teste avant usage, pas suppose.
 set -eu
+if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 
 [ "$(id -u)" = 0 ] || { echo "root requis" >&2; exit 1; }
+for _tool in apk rc-update cp chmod; do
+    command -v "$_tool" >/dev/null 2>&1 || { echo "outil requis absent : $_tool" >&2; exit 1; }
+done
+INIT_TMP=/init.a71-new.$$
+trap 'rm -f "$INIT_TMP"' EXIT
 
 say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
 
@@ -236,7 +244,8 @@ mount -t sysfs sysfs /sys 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
 exec /sbin/init
 EOF
-    chmod +x /init
+    chmod +x "$INIT_TMP"
+    mv "$INIT_TMP" /init
 fi
 
 say "filet de sécurité (si sshd ne démarre pas)"

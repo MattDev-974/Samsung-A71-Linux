@@ -28,6 +28,7 @@ remote_epoch=$("${SSH[@]}" 'date -u +%s' 2>/dev/null) || die "date distante impo
 say "PC=$local_epoch remote=$remote_epoch"
 if [ "$remote_epoch" -ge "$local_epoch" ]; then
     say "aucun recul: heure distante déjà >= heure PC"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ "$MODE" = check ] && exit 0 || die "recul refusé" 6
 fi
 [ "$MODE" = check ] && { say "appliquerait $local_epoch"; exit 0; }

@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# Cross-compile the mainline kernel (WiiPlayer2/linux-sm7150, branch
-# device/samsung-a71) for the Galaxy A71 and copy Image + DTB to out/.
+# Cross-compile the mainline kernel pinned by manifest.yaml
+# (WiiPlayer2/linux-sm7150, branche 2025-10-13-display) for the Galaxy A71
+# and copy Image + DTB to out/.
 #
 # The kernel build system passes CROSS_COMPILE / source paths through
 # unquoted shells, so paths must not contain spaces.  This workspace path does
 # contain a space, therefore the script re-executes itself inside a private
 # mount namespace where the workspace is also reachable as /mnt.
-set -euo pipefail
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
+# shellcheck source=scripts/common.sh
+. "$ROOT/scripts/common.sh"
+# shellcheck source=configs/build-tools.lock
+. "$ROOT/configs/build-tools.lock"
+
 if [[ "$ROOT" == *" "* ]]; then
+    # shellcheck disable=SC2016 # $1 est expanse par le bash interieur
     exec unshare -rm bash -c 'mount --bind "$1" /mnt && exec bash /mnt/scripts/build-kernel.sh' _ "$ROOT"
 fi
 
@@ -21,14 +28,35 @@ TC="$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux
 
 mkdir -p "$BUILD" "$ROOT/out"
 
+KERNEL_COMMIT=$(manifest_get "$MANIFEST" kernel.commit) || die "manifeste : kernel.commit absente"
+if is_todo_value "$KERNEL_COMMIT"; then
+    die "manifeste : kernel.commit non résolue ($KERNEL_COMMIT)"
+fi
+CONFIG_SHA=$(manifest_get "$MANIFEST" kernel_config.vendored_sha256) || die "manifeste : kernel_config.vendored_sha256 absente"
+if is_todo_value "$CONFIG_SHA"; then
+    die "manifeste : kernel_config.vendored_sha256 non résolue"
+fi
+
+[ -d "$KSRC" ] || die "sources noyau absentes : $KSRC (voir docs/BUILD.md)"
+if [ -e "$KSRC/.git" ]; then
+    ACTUAL_COMMIT=$(git -C "$KSRC" rev-parse HEAD 2>/dev/null || true)
+    [ "$ACTUAL_COMMIT" = "$KERNEL_COMMIT" ] ||
+        die "commit noyau $ACTUAL_COMMIT != $KERNEL_COMMIT (manifeste)"
+else
+    warn "src/kernel sans .git : commit noyau non vérifiable"
+fi
+
 # The kernel's timeconst generation needs `bc`, which is not installed
 # everywhere.  Use a prebuilt binary unpacked under build/tools (x86_64 host).
 if ! command -v bc >/dev/null 2>&1 && [ ! -x "$ROOT/build/tools/bcroot/usr/bin/bc" ]; then
     echo ">> fetching bc (kernel build dependency)"
     mkdir -p "$ROOT/build/tools/bcroot"
     tmp="$ROOT/build/tools/bc.pkg.tar.zst"
-    curl -sSL -o "$tmp" \
-        https://archive.archlinux.org/packages/b/bc/bc-1.08.2-1-x86_64.pkg.tar.zst
+    curl --fail --show-error --location --silent --output "$tmp" "$BC_URL" ||
+        die "téléchargement bc impossible"
+    got=$(sha256sum "$tmp" | awk '{print $1}')
+    [ "$got" = "$BC_SHA256" ] ||
+        die "SHA-256 bc invalide (attendu $BC_SHA256, obtenu $got)"
     tar --zstd -xf "$tmp" -C "$ROOT/build/tools/bcroot"
 fi
 
@@ -36,10 +64,14 @@ cd "$KSRC"
 export ARCH=arm64 CROSS_COMPILE="$TC"
 command -v bc >/dev/null 2>&1 || export PATH="$ROOT/build/tools/bcroot/usr/bin:$PATH"
 
-# Base config: the postmarketOS SM7150 mainline config (known to boot on this
-# SoC), then our small extra fragment.
-PMOS_CONFIG="$ROOT/src/pmaports/device/testing/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64"
-echo ">> postmarketOS sm7150 config + a71 extras"
+# Base config: copie vendoree de pmaports, verifiee par SHA-256, puis notre
+# fragment a71. Aucun acces reseau a pmaports pendant le build.
+PMOS_CONFIG="$ROOT/configs/upstream/pmaports-sm7150.config"
+[ -f "$PMOS_CONFIG" ] || die "config pmaports vendoree absente : $PMOS_CONFIG"
+GOT_SHA=$(sha256sum "$PMOS_CONFIG" | awk '{print $1}')
+[ "$GOT_SHA" = "$CONFIG_SHA" ] ||
+    die "SHA-256 de $PMOS_CONFIG invalide (attendu $CONFIG_SHA, obtenu $GOT_SHA)"
+echo ">> config pmaports vendoree + extras a71"
 mkdir -p "$KOUT"
 cp "$PMOS_CONFIG" "$KOUT/.config"
 scripts/kconfig/merge_config.sh -m -O "$KOUT" "$KOUT/.config" \

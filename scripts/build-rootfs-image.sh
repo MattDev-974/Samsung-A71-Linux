@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # build-rootfs-image.sh - construit A71ROOT.ext4 sans montage ni loop (H2).
@@ -126,7 +127,7 @@ PY
 [ -n "$UUID" ] || die_code "$EXIT_INPUT" "UUID deterministe impossible"
 
 SOURCE_FP_BEFORE=$(find "$ROOTFS" -printf '%P|%y|%m|%s|%l\n' | LC_ALL=C sort | sha256sum | awk '{print $1}')
-BBS_APK=$(ls "$REPO_ROOT/../work/rootfs-cache/apk/"busybox-suid-*.apk 2>/dev/null | head -1 || true)
+BBS_APK=$(find "$REPO_ROOT/../work/rootfs-cache/apk/" -maxdepth 1 -type f -name 'busybox-suid-*.apk' 2>/dev/null | head -1 || true)
 [ -n "$BBS_APK" ] || die_code "$EXIT_INPUT" "paquet busybox-suid absent du cache"
 BBS_HASH_EXPECTED=$(sha256sum "$BBS_APK" | awk '{print $1}')
 BBS_TREE_HASH=$(grep -E '  bin/bbsuid$' "$ROOTFS/reports/tree-manifest.sha256" 2>/dev/null | awk '{print $1}' || true)
@@ -205,6 +206,7 @@ verify_image() {
     [ -f "$extract/etc/alpine-release" ] || die_code "$EXIT_VERIFY" "extraction vide"
     python3 "$HELPER" tree-check --rootfs "$stage" --extract "$extract" --tsv "$logdir/manifest.tsv" >"$logdir/tree-check.txt" ||
         die_code "$EXIT_VERIFY" "arbre extrait different"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -d "$extract/reports" ] && [ -z "$(find "$extract/reports" -mindepth 1 -print -quit)" ] ||
         die_code "$EXIT_VERIFY" "reports/ prive dans l'image"
     [ -z "$(find "$extract" -name 'boot*.img' -print -quit)" ] ||
@@ -215,7 +217,7 @@ verify_image() {
         die_code "$EXIT_VERIFY" "607 modules attendus"
     [ -f "$extract/lib/modules/6.18.0-rc1-a71+/modules.dep" ] ||
         die_code "$EXIT_VERIFY" "modules.dep absent"
-    [ "$(tr -d '\r\n' <"$extract/etc/alpine-release")" = "3.22.7" ] ||
+    [ "$(tr -d '\r\n' <"$extract/etc/alpine-release")" = "3.22.8" ] ||
         die_code "$EXIT_VERIFY" "version Alpine"
     [ "$(tr -d '\r\n' <"$extract/etc/apk/arch")" = "aarch64" ] ||
         die_code "$EXIT_VERIFY" "architecture"
@@ -281,6 +283,7 @@ build_one() {
 
 IMG_A=$(build_one build-a) || die_code "$EXIT_BUILD" "build-a echoue"
 IMG_B=$(build_one build-b) || die_code "$EXIT_BUILD" "build-b echoue"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$IMG_A" ] && [ -f "$IMG_B" ] || die_code "$EXIT_BUILD" "image manquante"
 
 SOURCE_FP_AFTER=$(find "$ROOTFS" -printf '%P|%y|%m|%s|%l\n' | LC_ALL=C sort | sha256sum | awk '{print $1}')
@@ -295,7 +298,6 @@ if cmp -s "$IMG_A" "$IMG_B"; then
 else
     BINARY_MATCH=no
     VARIABLE_FIELDS=$(cmp -l "$IMG_A" "$IMG_B" 2>/dev/null | awk 'NR<=40 {print $1}' | tr '\n' ',' | sed 's/,$//')
-    DIFFERING_BYTES=$(cmp -l "$IMG_A" "$IMG_B" 2>/dev/null | wc -l)
 fi
 
 # Publication : A devient A71ROOT.ext4, B reste A71ROOT-b.ext4.

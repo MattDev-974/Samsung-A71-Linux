@@ -10,7 +10,7 @@ eq(){ [ "$2" = "$3" ] && ok "$1" || bad "$1" "attendu [$2] obtenu [$3]"; }
 C="$ROOT/scripts/collect-a71-runtime-logs.sh"
 make_fixture(){
   R=$1; mkdir -p "$R/etc" "$R/var/log/a71" "$R/root/.ssh" "$R/etc/ssh"
-  printf '3.22.7\n' >"$R/etc/alpine-release"
+  printf '3.22.8\n' >"$R/etc/alpine-release"
   ln -s /sbin/init "$R/init"
   printf 'early\n' >"$R/var/log/a71/early.txt"
   printf 'late60\n' >"$R/var/log/a71/late-60.txt"

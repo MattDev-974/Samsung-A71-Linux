@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # build-base.sh - construit le rootfs de base aarch64 de façon reproductible.
 #
 # Aucun privilège root, aucun émulateur : les paquets Alpine sont installés
@@ -8,55 +8,139 @@
 #   ./scripts/build-base.sh [sortie.tar.gz]
 #
 # Résultat par défaut : out/a71-base.tar.gz
-set -eu
+set -Eeuo pipefail
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-ALPINE_BRANCH=${ALPINE_BRANCH:-v3.22}
+# Versions figees (release Alpine + paquets exacts + SHA-256 des outils).
+# shellcheck source=configs/alpine-tools.lock
+. "$ROOT/configs/alpine-tools.lock"
+PKG_LOCK="$ROOT/configs/alpine-packages.lock"
 MIRROR=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
 ARCH=aarch64
 OUT=${1:-$ROOT/out/a71-base.tar.gz}
-TOOLS="$ROOT/build/tools/$ALPINE_BRANCH"
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    cat <<'EOF'
+build-base.sh - rootfs Alpine aarch64 reproductible
+
+Usage : ./scripts/build-base.sh [sortie.tar.gz]
+
+Sortie par defaut : out/a71-base.tar.gz
+Versions figees : configs/alpine-tools.lock et configs/alpine-packages.lock.
+Mise a jour volontaire : A71_ALLOW_FLOATING=1 ./scripts/build-base.sh /tmp/base.tar.gz
+EOF
+    exit 0
+fi
+case "${1:-}" in
+    -*) OUT="" ;;
+esac
+[ -n "$OUT" ] || { printf 'build-base: option inconnue : %s\n' "$1" >&2; exit 2; }
+
+say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
+die() { printf 'build-base: %s\n' "$*" >&2; exit 1; }
+
+# apk.static est execute sur l'hote : choisir le binaire de la bonne
+# architecture (x86_64 en CI classique, aarch64 dans un conteneur arm64).
+HOST_ARCH=$(uname -m)
+case "$HOST_ARCH" in
+    x86_64 | amd64) HOST_ARCH=x86_64 ;;
+    aarch64 | arm64) HOST_ARCH=aarch64 ;;
+    *) HOST_ARCH="" ;;
+esac
+[ -n "$HOST_ARCH" ] || die "architecture hote non supportee : $(uname -m) (x86_64 ou aarch64)"
+case "$HOST_ARCH" in
+    x86_64)
+        APK_TOOLS_SHA=$ALPINE_APK_TOOLS_SHA256_x86_64
+        KEYS_SHA=$ALPINE_KEYS_SHA256_x86_64
+        ;;
+    aarch64)
+        APK_TOOLS_SHA=$ALPINE_APK_TOOLS_SHA256_aarch64
+        KEYS_SHA=$ALPINE_KEYS_SHA256_aarch64
+        ;;
+esac
+TOOLS="$ROOT/build/tools/$ALPINE_SERIES/$HOST_ARCH"
 R="$ROOT/build/base-$ARCH"
 KEYS="$TOOLS/alpine-keys"
 APK="$TOOLS/apk.static"
 
-PKGS="alpine-base openrc openssh chrony tzdata nano htop curl btop sudo
-      ca-certificates dnsmasq musl-locales ncurses-terminfo e2fsprogs
-      util-linux e2fsprogs-extra"
+# Telecharge dans un fichier temporaire, verifie le SHA-256, puis renomme.
+download_verified() {
+    local url=$1 expected=$2 dest=$3 part="$3.part.$$" got
+    say "téléchargement $(basename "$dest")"
+    curl --fail --show-error --location --silent --output "$part" "$url" ||
+        die "téléchargement impossible : $url"
+    got=$(sha256sum "$part" | awk '{print $1}')
+    if [ "$got" != "$expected" ]; then
+        rm -f "$part"
+        die "SHA-256 invalide pour $url (attendu $expected, obtenu $got)"
+    fi
+    mv "$part" "$dest"
+}
 
-say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
+for _tool in curl tar gzip awk sed find; do
+    command -v "$_tool" >/dev/null 2>&1 || die "outil requis absent : $_tool"
+done
 
 mkdir -p "$TOOLS" "$(dirname "$OUT")" "$KEYS"
+TMP_OUT="$OUT.tmp.$$"
+TMP_TAR="$OUT.tmp.$$.tar"
+BBS_FILE="$R/bin/bbsuid"
+BBS_ORIG=""
+restore_bbsuid() {
+    if [ -n "$BBS_ORIG" ] && [ -e "$BBS_FILE" ]; then
+        chmod "$BBS_ORIG" "$BBS_FILE" 2>/dev/null || true
+        BBS_ORIG=""
+    fi
+}
+cleanup() {
+    restore_bbsuid
+    rm -f "$TMP_OUT" "$TMP_TAR" "$TOOLS"/*.part.* 2>/dev/null || true
+}
+trap cleanup EXIT
 
-# --- apk.static (hôte x86_64) + clés --------------------------------------
+# --- apk.static (hôte $HOST_ARCH) + clés --------------------------------------
 if [ ! -x "$APK" ]; then
-    say "récupération de apk.static"
-    idx="$TOOLS/APKINDEX.tar.gz"
-    curl -sSL -o "$idx" "$MIRROR/$ALPINE_BRANCH/main/x86_64/APKINDEX.tar.gz"
-    tar -xzf "$idx" -C "$TOOLS" APKINDEX
-    ver=$(awk '/^P:apk-tools-static$/{getline; print substr($0,3); exit}' "$TOOLS/APKINDEX")
-    curl -sSL -o "$TOOLS/apk-tools-static.apk" \
-        "$MIRROR/$ALPINE_BRANCH/main/x86_64/apk-tools-static-$ver.apk"
-    tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS" 2>/dev/null || true
+    download_verified \
+        "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/apk-tools-static-$ALPINE_APK_TOOLS_VERSION.apk" \
+        "$APK_TOOLS_SHA" "$TOOLS/apk-tools-static.apk"
+    tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS"
     cp "$TOOLS/sbin/apk.static" "$APK"; chmod +x "$APK"
 fi
 if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
-    say "récupération des clés"
-    ver=$(awk '/^P:alpine-keys$/{getline; print substr($0,3); exit}' "$TOOLS/APKINDEX")
-    curl -sSL -o "$TOOLS/alpine-keys.apk" "$MIRROR/$ALPINE_BRANCH/main/x86_64/alpine-keys-$ver.apk"
+    download_verified \
+        "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/alpine-keys-$ALPINE_KEYS_VERSION.apk" \
+        "$KEYS_SHA" "$TOOLS/alpine-keys.apk"
     mkdir -p "$TOOLS/akeys"
-    tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys" 2>/dev/null || true
+    tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys"
     cp "$TOOLS"/akeys/etc/apk/keys/*.pub "$KEYS"/
 fi
 
 # --- paquets ---------------------------------------------------------------
 say "installation des paquets $ARCH dans $R"
 rm -rf "$R"; mkdir -p "$R"
-"$APK" --root "$R" --arch "$ARCH" --initdb --allow-untrusted -U --no-scripts \
+if [ "${A71_ALLOW_FLOATING:-0}" = "1" ]; then
+    say "ATTENTION : A71_ALLOW_FLOATING=1, versions non figees"
+    PKG_ARRAY=(alpine-base openrc openssh chrony tzdata nano htop curl btop sudo
+        ca-certificates dnsmasq musl-locales ncurses-terminfo e2fsprogs
+        util-linux e2fsprogs-extra)
+else
+    [ -f "$PKG_LOCK" ] || die "verrou de paquets absent : $PKG_LOCK"
+    mapfile -t PKG_ARRAY < <(sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' "$PKG_LOCK")
+    [ "${#PKG_ARRAY[@]}" -gt 0 ] || die "verrou de paquets vide : $PKG_LOCK"
+fi
+"$APK" --root "$R" --arch "$ARCH" --initdb --allow-untrusted -U --no-scripts --no-chown \
     --keys-dir "$KEYS" \
-    --repository "$MIRROR/$ALPINE_BRANCH/main" \
-    --repository "$MIRROR/$ALPINE_BRANCH/community" \
-    add $PKGS 2>&1 | tail -3
+    --repository "$MIRROR/$ALPINE_SERIES/main" \
+    --repository "$MIRROR/$ALPINE_SERIES/community" \
+    add "${PKG_ARRAY[@]}" 2>&1 | tail -3
+
+INSTALLED_VERSION=$(cat "$R/etc/alpine-release" 2>/dev/null || true)
+if [ "$INSTALLED_VERSION" != "$ALPINE_VERSION" ]; then
+    if [ "${A71_ALLOW_FLOATING:-0}" = "1" ]; then
+        say "ATTENTION : Alpine installé $INSTALLED_VERSION (attendu $ALPINE_VERSION)"
+    else
+        die "Alpine installé $INSTALLED_VERSION, attendu $ALPINE_VERSION : mettre à jour configs/alpine-packages.lock"
+    fi
+fi
 
 # --- rejeu des scripts post-install ---------------------------------------
 say "post-installation (utilisateurs, runlevels, dépôts)"
@@ -78,8 +162,8 @@ mkdir -p "$R/var/lib/chrony"
 mkdir -p "$R/etc/apk/keys"
 cp "$KEYS"/*.pub "$R/etc/apk/keys"/ 2>/dev/null || true
 cat > "$R/etc/apk/repositories" <<EOF
-$MIRROR/$ALPINE_BRANCH/main
-$MIRROR/$ALPINE_BRANCH/community
+$MIRROR/$ALPINE_SERIES/main
+$MIRROR/$ALPINE_SERIES/community
 EOF
 
 # runlevels OpenRC
@@ -138,20 +222,45 @@ EOF
 # modules au démarrage
 grep -qx 'rtc-pm8xxx' "$R/etc/modules" 2>/dev/null || echo 'rtc-pm8xxx' >> "$R/etc/modules"
 
+# modes critiques : ils ne dependent pas de l'umask de l'hote
+for _spec in "root:700" "tmp:1777" "etc/shadow:640"; do
+    _path=${_spec%:*}
+    _want=${_spec#*:}
+    _got=$(stat -c '%a' "$R/$_path" 2>/dev/null || echo absent)
+    [ "$_got" = "$_want" ] || die "mode de /$_path : $_got (attendu $_want)"
+done
+
 # version de l'image
 cat > "$R/etc/a71-version" <<EOF
 image=a71-base
-alpine=$ALPINE_BRANCH
+alpine=$ALPINE_VERSION
 arch=$ARCH
-built=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+built=${SOURCE_DATE_EPOCH:-1767225600}
 EOF
 
 # --- archive reproductible ------------------------------------------------
 say "création de l'archive $OUT"
-(cd "$R" && find . -type f -o -type l | LC_ALL=C sort | cpio -o -H newc --quiet --owner=0:0 2>/dev/null) | \
-    gzip -9n > "${OUT%.tar.gz}.cpio.gz"
-tar --numeric-owner --owner=0 --group=0 --sort=name --mtime='2026-01-01 00:00:00Z' \
-    -czf "$OUT" -C "$R" . 2>/dev/null
-rm -f "${OUT%.tar.gz}.cpio.gz"
+# bbsuid est en 04111 : illisible par son proprietaire non-root. On ajoute
+# temporairement u+r pour que tar puisse lire le contenu, puis on force le
+# mode exact 04111 dans l'archive (tar --mode) et on restaure le mode local.
+if [ -e "$BBS_FILE" ]; then
+    BBS_ORIG=$(stat -c '%a' "$BBS_FILE")
+    chmod u+r "$BBS_FILE"
+    tar --numeric-owner --owner=0 --group=0 --sort=name --mtime='2026-01-01 00:00:00Z' \
+        --exclude=./bin/bbsuid -cf "$TMP_TAR" -C "$R" .
+    tar --numeric-owner --owner=0 --group=0 --mode=04111 -rf "$TMP_TAR" -C "$R" ./bin/bbsuid
+    restore_bbsuid
+    gzip -9n <"$TMP_TAR" >"$TMP_OUT"
+    rm -f "$TMP_TAR"
+else
+    tar --numeric-owner --owner=0 --group=0 --sort=name --mtime='2026-01-01 00:00:00Z' \
+        -czf "$TMP_OUT" -C "$R" .
+fi
+if [ -e "$R/bin/bbsuid" ]; then
+    _bbs_mode=$(tar -tvzf "$TMP_OUT" ./bin/bbsuid 2>/dev/null | awk '{print $1}')
+    [ "$_bbs_mode" = "---s--x--x" ] ||
+        die "mode archive de bin/bbsuid : ${_bbs_mode:-absent} (attendu 04111)"
+fi
+mv "$TMP_OUT" "$OUT"
 ls -lh "$OUT"
 say "base prête : $OUT"

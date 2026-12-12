@@ -67,9 +67,6 @@ mkdir -p "$(dirname "$REPORT")" || exit 5
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/a71-contract-XXXXXXXX") || exit 5
 trap 'rm -rf "$TMP"' EXIT
 
-STATUS=""
-DETAIL=""
-
 write_report() {
     {
         printf 'status=%s\n' "$1"
@@ -111,7 +108,6 @@ DS=$(g dtb_size)
 CL=$(g cmdline)
 AVB=$(g avb_footer_present)
 DTB_SHA=$(g dtb_sha256)
-KERNEL_SHA=$(g kernel_sha256)
 [ -n "$HV" ] || { write_report "BLOCKED_INCOMPATIBLE_FORMAT" "analyse incomplète"; exit 0; }
 
 case "$HV" in
@@ -123,6 +119,7 @@ esac
 [ "$CL" = "not_present" ] && { write_report "BLOCKED_UNPROVEN_PARAMETER" "cmdline stock absente"; exit 0; }
 case "$KS" in ''|*[!0-9]*) write_report "BLOCKED_UNPROVEN_PARAMETER" "kernel_size stock invalide"; exit 0 ;; esac
 case "$RS" in ''|*[!0-9]*) write_report "BLOCKED_UNPROVEN_PARAMETER" "ramdisk_size stock invalide"; exit 0 ;; esac
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$KS" -gt 0 ] && [ "$RS" -gt 0 ] || { write_report "BLOCKED_UNPROVEN_PARAMETER" "kernel/ramdisk stock vide"; exit 0; }
 TOTAL_END=$(g total_end); FILE_SIZE=$(g file_size)
 case "$TOTAL_END:$FILE_SIZE" in *[!0-9:]*) write_report "BLOCKED_UNPROVEN_PARAMETER" "bornes stock invalides"; exit 0 ;; esac
@@ -162,7 +159,7 @@ PY
 )
 echo "$MAN" >"$TMP/manifest-fields"
 bad=0
-while IFS='=' read -r k v; do
+while IFS='=' read -r _ v; do
     case "$v" in '' | TODO_*) bad=1 ;; esac
 done <<<"$MAN"
 [ "$bad" = 0 ] || { write_report "BLOCKED_UNPROVEN_PARAMETER" "boot_image.validated contient un TODO"; exit 0; }
@@ -182,6 +179,7 @@ for key in kernel_addr ramdisk_addr tags_addr dtb_addr; do
     [ "$mv" = "$sv" ] || { write_report "BLOCKED_UNPROVEN_PARAMETER" "$key manifeste != stock"; exit 0; }
 done
 
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$UNILOADER" ] && [ ! -L "$UNILOADER" ] ||
     { write_report "BLOCKED_UNPROVEN_PARAMETER" "uniLoader absent"; exit 0; }
 UL_TYPE=$(file -b "$UNILOADER")

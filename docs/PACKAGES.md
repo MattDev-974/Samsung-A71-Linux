@@ -48,7 +48,7 @@ apk add nano
 
 ```
 $ apk update
-v3.22.7 main / community — 26168 distinct packages available
+v3.22.8 main / community — 26168 distinct packages available
 $ apk add nano
 (1/1) Installing nano (8.4-r0)
 GNU nano, version 8.4

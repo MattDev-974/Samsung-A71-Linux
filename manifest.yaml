@@ -80,19 +80,19 @@ kernel_config:
   runtime_status: not_tested
   validation_status: provisional
 
-# Alpine 3.22.7 : checksums SHA-256 et SHA-512 officiels publies par le
+# Alpine 3.22.8 : checksums SHA-256 et SHA-512 officiels publies par le
 # fournisseur. La signature GPG .asc existe mais n'a pas ete verifiee.
 distribution:
   name: Alpine Linux
   series: v3.22
-  version: 3.22.7
+  version: 3.22.8
   architecture: aarch64
   mirror: https://dl-cdn.alpinelinux.org/alpine
   repositories_csv: main,community
-  minirootfs_url: https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.7-aarch64.tar.gz
-  minirootfs_sha256: 7e9b34ff3304381909e566e2c93de450664ccc724191261423974fc121c11623
-  minirootfs_sha512: b8a60e0944dcf9e5f6f2caaf9bd260429aedebf56d5aa68d96b2eeaea4448526edaad00ee71712d96dbb74f70f2c3ae59f452afa7e2fe9b0f7635c251fdb533c
-  minirootfs_size: 3971679
+  minirootfs_url: https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.8-aarch64.tar.gz
+  minirootfs_sha256: 36091efacd083c1cf5a8c837272530bff4fc72db1fbfdef559f52de0d890bca4
+  minirootfs_sha512: b0f1548fedf3e88fc79591a6cdb4e5eee228414daca07a495cb871368c93e1bcb58216019268d2bf6643c4903f25b6e411efd538a92b7b167751bfc08db9ca14
+  minirootfs_size: 3971704
   minirootfs_signature_status: not_verified
 
 # Toolchain Bootlin : archive .tar.xz, SHA-256 officiel publie, aucune

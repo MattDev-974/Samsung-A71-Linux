@@ -13,6 +13,9 @@
 #
 # Codes : 0 succes, 2 usage, 3 garde/entree, 4 image/hash/table, 5 ecriture,
 #         6 verification apres ecriture.
+#
+# --dry-run effectue toutes les gardes et affiche la commande dd planifiee,
+# sans jamais ecrire sur la cible.
 
 set -Eeuo pipefail
 
@@ -47,6 +50,7 @@ Options
   --sha256 FILE                        manifeste de hash (defaut FILE.sha256)
   --device DEV                         doit etre exactement /dev/sdd
   --verify-only                        gardes non destructives seulement
+  --dry-run                            comme --verify-only, affiche la commande dd
   --yes-i-understand-testing-only      confirmation automatique (tests)
   -h, --help                           cette aide
 
@@ -58,6 +62,7 @@ IMAGE=""
 SHA_FILE=""
 DEVICE=""
 VERIFY_ONLY=0
+DRY_RUN=0
 YES_TESTING=0
 SEEN=" "
 mark_opt() { case "$SEEN" in *" $1 "*) usage_error "option repetee : --$1" ;; esac; SEEN="$SEEN$1 "; }
@@ -69,6 +74,7 @@ while [ $# -gt 0 ]; do
         --sha256) mark_opt sha256; [ $# -ge 2 ] || usage_error "--sha256 attend un fichier"; SHA_FILE=$2; shift ;;
         --device) mark_opt device; [ $# -ge 2 ] || usage_error "--device attend un chemin"; DEVICE=$2; shift ;;
         --verify-only) mark_opt verify-only; VERIFY_ONLY=1 ;;
+        --dry-run) mark_opt dry-run; DRY_RUN=1 ;;
         --yes-i-understand-testing-only) mark_opt yes; YES_TESTING=1 ;;
         -*) usage_error "option inconnue : $1" ;;
         *) usage_error "argument inattendu : $1" ;;
@@ -114,11 +120,22 @@ SIZE=${LSF[5]}; MODEL=${LSF[6]}; SERIAL=${LSF[7]}; TRAN=${LSF[8]}; MOUNTPOINTS=$
 [ "$RM" = "1" ] || fail "$EXIT_GUARD" "RM=$RM (attendu 1)"
 [ "$RO" = "0" ] || fail "$EXIT_GUARD" "RO=$RO (attendu 0)"
 case "$SIZE" in '' | *[!0-9]*) fail "$EXIT_GUARD" "taille cible illisible" ;; esac
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$SIZE" -ge "$MIN_SIZE" ] && [ "$SIZE" -le "$MAX_SIZE" ] ||
     fail "$EXIT_GUARD" "taille cible hors plage : $SIZE"
 [ "$MAJMIN" = "$EXPECTED_MAJMIN" ] ||
-    fail "$EXIT_GUARD" "MAJ:MIN=$MAJMIN (attendu 8:64) - nouvelle validation humaine requise"
+    fail "$EXIT_GUARD" "MAJ:MIN=$MAJMIN (attendu $EXPECTED_MAJMIN) - nouvelle validation humaine requise"
 [ -z "$MOUNTPOINTS" ] || fail "$EXIT_GUARD" "cible deja montee : $MOUNTPOINTS"
+
+# Refus du disque qui porte le systeme hote (/ ou /boot).
+ROOT_SRC=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+if [ -n "$ROOT_SRC" ]; then
+    ROOT_DEV=$(readlink -f "$ROOT_SRC" 2>/dev/null || printf '%s' "$ROOT_SRC")
+    ROOT_DISK=$(lsblk -no PKNAME "$ROOT_DEV" 2>/dev/null | head -n 1 || true)
+    if [ "$ROOT_DEV" = "$DEVICE_REAL" ] || { [ -n "$ROOT_DISK" ] && [ "$ROOT_DISK" = "$NAME" ]; }; then
+        fail "$EXIT_GUARD" "cible porte le systeme hote : $ROOT_DEV"
+    fi
+fi
 
 IMAGE_SIZE=$(stat -c '%s' "$IMAGE")
 [ "$IMAGE_SIZE" -gt 0 ] || fail "$EXIT_IMAGE" "image vide"
@@ -189,6 +206,7 @@ PY
 IFS=$'\t' read -r TABLE_LABEL SECTOR_SIZE PART_START PART_SIZE PART_OFFSET_BYTES PART_SIZE_BYTES <<<"$TABLE_FIELDS"
 [ "$TABLE_LABEL" = "dos" ] || fail "$EXIT_IMAGE" "table: label $TABLE_LABEL != dos"
 [ "$SECTOR_SIZE" = "512" ] || fail "$EXIT_IMAGE" "table: sector-size $SECTOR_SIZE != 512"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ "$PART_START" -ge 2048 ] && [ $((PART_START % 2048)) -eq 0 ] ||
     fail "$EXIT_IMAGE" "table: partition non alignee sur 1 MiB (start=$PART_START)"
 [ "$PART_SIZE" -gt 0 ] || fail "$EXIT_IMAGE" "table: taille de partition nulle"
@@ -205,11 +223,13 @@ umask 077
 TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/a71-write-XXXXXXXX") ||
     fail "$EXIT_IMAGE" "extraction: temporaire impossible"
 trap 'rm -rf "$TMP_DIR"' EXIT
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -d "$TMP_DIR" ] && [ ! -L "$TMP_DIR" ] ||
     fail "$EXIT_IMAGE" "extraction: temporaire non regulier"
 PART_FILE="$TMP_DIR/partition.ext4"
 dd if="$IMAGE" of="$PART_FILE" bs=512 skip="$PART_START" count="$PART_SIZE" status=none ||
     fail "$EXIT_IMAGE" "extraction: dd de la partition a echoue"
+# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
 [ -f "$PART_FILE" ] && [ ! -L "$PART_FILE" ] ||
     fail "$EXIT_IMAGE" "extraction: fichier de partition absent"
 EXTRACT_SIZE=$(stat -c '%s' "$PART_FILE")
@@ -272,16 +292,21 @@ if [ "$VERIFY_ONLY" = "1" ]; then
     say "VERIFY-ONLY : toutes les gardes sont passees, aucune ecriture"
     exit "$EXIT_OK"
 fi
+if [ "$DRY_RUN" = "1" ]; then
+    say "DRY-RUN : aucune ecriture"
+    say "commande planifiee : dd if=$IMAGE of=$DEVICE_REAL bs=1M count=$((IMAGE_SIZE / 1048576)) conv=fsync"
+    exit "$EXIT_OK"
+fi
 
 # --- Confirmation -------------------------------------------------------
 if [ "$TEST_MODE" != "1" ] || [ "$YES_TESTING" != "1" ]; then
     if [ "$YES_TESTING" = "1" ] && [ "$TEST_MODE" != "1" ]; then
         fail "$EXIT_GUARD" "--yes-i-understand-testing-only exige A71_WRITE_TEST_MODE=1"
     fi
-    printf 'ECRIRE /dev/sdd : ' >/dev/tty 2>/dev/null ||
+    printf 'Pour confirmer, tape exactement %s : ' "$DEVICE" >/dev/tty 2>/dev/null ||
         fail "$EXIT_GUARD" "terminal de confirmation indisponible"
     IFS= read -r answer </dev/tty || fail "$EXIT_GUARD" "confirmation impossible"
-    [ "$answer" = "ECRIRE /dev/sdd" ] || fail "$EXIT_GUARD" "confirmation refusee"
+    [ "$answer" = "$DEVICE" ] || fail "$EXIT_GUARD" "confirmation refusee"
 fi
 
 # --- Demonter uniquement les partitions PKNAME=sde ---------------------

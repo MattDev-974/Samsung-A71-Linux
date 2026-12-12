@@ -7,7 +7,7 @@ n'est pas établi**. Il ne remplace pas une vérification cryptographique.
 
 | Catégorie | Exemple | Ce que cela établit |
 |---|---|---|
-| **Checksum publié par le fournisseur** | `alpine-minirootfs-3.22.7-aarch64.tar.gz.sha256` | l'éditeur de la distribution déclare ce hash pour ce fichier |
+| **Checksum publié par le fournisseur** | `alpine-minirootfs-3.22.8-aarch64.tar.gz.sha256` | l'éditeur de la distribution déclare ce hash pour ce fichier |
 | **Source amont Git** | `git ls-remote` sur le dépôt du noyau | le serveur annonce ce SHA pour cette référence |
 | **Métadonnée d'API** | API GitHub / GitLab (date, signature, licence) | la forge rapporte ces informations ; ce n'est pas une preuve cryptographique locale |
 | **Observation historique du dépôt** | `dist/boot.img`, `base/lib/modules` | ce que le dépôt contenait à un instant donné, non reproduit ici |
@@ -110,14 +110,14 @@ hashes avant/après sont comparés. `uniLoader.gz` est recompressé avec
 
 | Champ | Valeur |
 |---|---|
-| Version | **3.22.7** (série `v3.22`) |
+| Version | **3.22.8** (série `v3.22`) |
 | Index | `https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/` |
-| Fichier | `alpine-minirootfs-3.22.7-aarch64.tar.gz` |
-| URL directe | `https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.7-aarch64.tar.gz` |
-| Taille | 3 971 679 octets |
-| Publication | 21-Oct-2026 19:49 GMT |
-| SHA-256 **officiel publié** | `7e9b34ff3304381909e566e2c93de450664ccc724191261423974fc121c11623` |
-| SHA-512 **officiel publié** | `b8a60e09…fdb533c` (valeur complète dans le manifeste) |
+| Fichier | `alpine-minirootfs-3.22.8-aarch64.tar.gz` |
+| URL directe | `https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.8-aarch64.tar.gz` |
+| Taille | 3 971 704 octets |
+| Publication | 05-Nov-2026 09:20 GMT |
+| SHA-256 **officiel publié** | `36091efacd083c1cf5a8c837272530bff4fc72db1fbfdef559f52de0d890bca4` |
+| SHA-512 **officiel publié** | `b0f1548f…db9ca14` (valeur complète dans le manifeste) |
 | Signature GPG | `.asc` présent (870 o) — **non vérifiée** |
 | Dépôts | `main` + `community`, `aarch64`, APKINDEX HTTP 200 |
 
@@ -163,11 +163,11 @@ SHA-256, vérification à chaque usage, extraction sûre, test ELF réel.
 
 | Contrôle | Résultat |
 |---|---|
-| Fichier | `alpine-minirootfs-3.22.7-aarch64.tar.gz` |
-| Taille | 3 971 679 o (attendue = réelle) |
-| SHA-256 (publié, épinglé au manifeste) | `7e9b34ff3304381909e566e2c93de450664ccc724191261423974fc121c11623` |
+| Fichier | `alpine-minirootfs-3.22.8-aarch64.tar.gz` |
+| Taille | 3 971 704 o (attendue = réelle) |
+| SHA-256 (publié, épinglé au manifeste) | `36091efacd083c1cf5a8c837272530bff4fc72db1fbfdef559f52de0d890bca4` |
 | SHA-256 calculé localement | identique |
-| SHA-512 (publié) | `b8a60e09…fdb533c` |
+| SHA-512 (publié) | `b0f1548f…db9ca14` |
 | SHA-512 calculé localement | identique |
 | Signature GPG | **`not_verified`** — non téléchargée, non vérifiée |
 | Origine des hashes | `manifest_official_published` (fichiers `.sha256`/`.sha512` d'Alpine) |

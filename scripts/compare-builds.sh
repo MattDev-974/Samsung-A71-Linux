@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # compare-builds.sh - compare deux sorties de scripts/kernel-build.sh et produit
@@ -84,8 +85,6 @@ A_REL=$(field "$A" built_release)
 B_REL=$(field "$B" built_release)
 A_N=$(field "$A" module_count)
 B_N=$(field "$B" module_count)
-A_DIR=$(field "$A" module_release_directory)
-B_DIR=$(field "$B" module_release_directory)
 
 # --- modules : arborescence relative + hash de chaque fichier --------------
 list_modules() {

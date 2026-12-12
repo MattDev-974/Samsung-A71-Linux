@@ -1,7 +1,7 @@
-#!/bin/sh
+#!/usr/bin/env bash
 # Audit hors appareil des firmwares WCN3990 du rootfs du depot.
 # Aucun acces telephone, aucun module charge, aucun scan.
-set -eu
+set -Eeuo pipefail
 ROOT=rootfs
 usage() { echo "usage: $0 [--root DIR] [--help]"; }
 while [ $# -gt 0 ]; do
@@ -15,12 +15,14 @@ D="$ROOT/lib/firmware/ath10k/WCN3990/hw1.0"
 fail() { echo "audit-wifi-firmware: $*" >&2; exit 4; }
 [ -d "$D" ] || fail "repertoire WCN3990 absent"
 for d in "$ROOT/lib/firmware" "$ROOT/lib/firmware/ath10k" "$ROOT/lib/firmware/ath10k/WCN3990" "$D"; do
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -d "$d" ] && [ ! -L "$d" ] || fail "repertoire invalide: $d"
     [ "$(stat -c '%a' "$d")" = 755 ] || fail "mode repertoire != 0755: $d"
 done
 check() {
-    name=$1; size=$2; hash=$3
+    local name=$1 size=$2 hash=$3 f
     f="$D/$name"
+    # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
     [ -f "$f" ] && [ ! -L "$f" ] || fail "fichier absent/symlink: $f"
     [ "$(stat -c '%s' "$f")" = "$size" ] || fail "taille incorrecte: $name"
     [ "$(stat -c '%a' "$f")" = 644 ] || fail "mode != 0644: $name"
