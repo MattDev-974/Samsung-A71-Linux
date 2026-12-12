@@ -250,6 +250,7 @@ Détails et limites : [`docs/AUDIT.md`](docs/AUDIT.md).
 - [USB-SSH](docs/USB-SSH.md) — réseau USB et SSH
 - [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) — pannes connues
 - [A-TESTER](docs/A-TESTER.md) — ce qui reste à valider sur le téléphone
+- [DECOUVERTES](docs/DECOUVERTES.md) — journal des faits techniques vérifiés
 - [AUDIT](docs/AUDIT.md) — audit du dépôt et risques
 
 ## Licence
