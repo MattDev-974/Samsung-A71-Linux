@@ -120,13 +120,6 @@ cat <<EOF
 
 EOF
 
-# PID 1: reap children forever.
-while true; do
-    wait
-done
-
-
-
 # --- first boot configuration --------------------------------------------
 if [ -x /etc/a71-firstboot.sh ] && [ -f /etc/a71-firstboot ]; then
     (
@@ -174,3 +167,7 @@ fi
     done
 ) &
 
+# PID 1: reap children forever (jamais avant les taches de demarrage).
+while true; do
+    wait
+done

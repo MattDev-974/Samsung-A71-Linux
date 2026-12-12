@@ -37,7 +37,7 @@ sha256sum out/a71-base.tar.gz
 Attendu (mesuré dans l'environnement de CI le 2026-12-12, avec GNU tar/gzip) :
 
 ```text
-54e4b5a1d12cd6bffc3bbd4e06b728a5c324784c721400d9506bc96d9b4e4d2b  out/a71-base.tar.gz
+942d50786cb74e9eee5261e7c531cdfa31a706d6841192dbb6b61daa0656b2df  out/a71-base.tar.gz
 ```
 
 Pour vérifier qu'un rebuild est identique :

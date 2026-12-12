@@ -18,6 +18,22 @@ PKG_LOCK="$ROOT/configs/alpine-packages.lock"
 MIRROR=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
 ARCH=aarch64
 OUT=${1:-$ROOT/out/a71-base.tar.gz}
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    cat <<'EOF'
+build-base.sh - rootfs Alpine aarch64 reproductible
+
+Usage : ./scripts/build-base.sh [sortie.tar.gz]
+
+Sortie par defaut : out/a71-base.tar.gz
+Versions figees : configs/alpine-tools.lock et configs/alpine-packages.lock.
+Mise a jour volontaire : A71_ALLOW_FLOATING=1 ./scripts/build-base.sh /tmp/base.tar.gz
+EOF
+    exit 0
+fi
+case "${1:-}" in
+    -*) OUT="" ;;
+esac
+[ -n "$OUT" ] || { printf 'build-base: option inconnue : %s\n' "$1" >&2; exit 2; }
 
 say() { printf '\033[1;36m>> %s\033[0m\n' "$*"; }
 die() { printf 'build-base: %s\n' "$*" >&2; exit 1; }

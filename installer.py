@@ -10,8 +10,9 @@ except Exception:
 
 ROOT = Path(__file__).resolve().parent
 PROFILES = ROOT / "profiles"
-PUBLIC_BUILDS = ROOT.parent / "work" / "builds"
-PRIVATE = ROOT.parent / "work" / "private"
+WORK = ROOT.parent / "work"
+PUBLIC_BUILDS = WORK / "builds"
+PRIVATE = WORK / "private"
 EXPECTED_SHA = "04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e"
 PIT_SHA = "0aec58fc7b6caf742ed952852e1d0c00bc2e751a18aa89a8eaafb6b42dc5e151"
 ZAP = {
@@ -167,7 +168,7 @@ def build_profile(pid, profiles, base_rootfs: Path, server_initramfs: Path, open
     shutil.copytree(base_rootfs, root, symlinks=True)
     if "gpu-sqe" in features:
         fwdir=root/"lib/firmware/qcom"; fwdir.mkdir(parents=True,exist_ok=True)
-        for src in [Path("work/device-runtime/m7b8/firmware/a630_sqe.fw"),Path("work/device-runtime/m7b8/firmware/a630_gmu.bin")]:
+        for src in [WORK/"device-runtime/m7b8/firmware/a630_sqe.fw",WORK/"device-runtime/m7b8/firmware/a630_gmu.bin"]:
             if src.is_file():
                 shutil.copy2(src,fwdir/src.name); fwdir.joinpath(src.name).chmod(0o644)
     # never ship host keys or user keys
@@ -222,7 +223,7 @@ def build_profile(pid, profiles, base_rootfs: Path, server_initramfs: Path, open
     (out/"profile.json").write_text(json.dumps({"id":pid,"components":comps,"redistributable":not private},indent=2)+"\n")
     deterministic_tar(root,out/"rootfs.tar.gz")
     try:
-        build_boot(out,out/"initramfs.cpio.gz",Path("work/kbuild/arch/arm64/boot/Image"),Path("work/uniLoader/blob/dtb"),Path("work/lin.dtb"))
+        build_boot(out,out/"initramfs.cpio.gz",WORK/"kbuild/arch/arm64/boot/Image",WORK/"uniLoader/blob/dtb",WORK/"lin.dtb")
     except Exception as e:
         (out/"BOOT-NOT-BUILT.txt").write_text(str(e)+"\n")
     sums={p.name:sha256(p) for p in sorted(out.iterdir()) if p.is_file() and p.name!="SHA256SUMS"}
@@ -524,7 +525,7 @@ def main(argv=None):
         print(f"sudo heimdall flash --BOOT {args.print_flash_command}"); return 0
     if args.flash_local_boot:
         if not args.recovery_boot: raise InstallerError("--recovery-boot requis")
-        flash_validate(Path(args.flash_local_boot),Path(args.recovery_boot),Path("work/boot-candidates/m7b4/recovery-test/a71.pit"),PRIVATE/"builds",dry_run=args.dry_run)
+        flash_validate(Path(args.flash_local_boot),Path(args.recovery_boot),WORK/"boot-candidates/m7b4/recovery-test/a71.pit",PRIVATE/"builds",dry_run=args.dry_run)
         print("FLASH VALIDATED (not executed if dry-run)"); return 0
     if not args.profile and sys.stdin.isatty():
         print("1. server — recommandé\n2. desktop-open\n3. desktop-local\n4. quitter")
@@ -543,10 +544,10 @@ def main(argv=None):
     if args.samsung_firmware:
         info=validate_samsung(Path(args.samsung_firmware), args.allow_unvalidated_samsung_build)
         print(json.dumps(info,indent=2))
-    W=ROOT.parent/"work"
-    base=Path(args.base_rootfs) if args.base_rootfs else (W/"i2-base" if (W/"i2-base").is_dir() else Path("work/rootfs/rootfs-functional-usb-c"))
-    srv=Path(args.server_initramfs) if args.server_initramfs else (W/"boot-candidates/m7b6/initramfs-a.img" if (W/"boot-candidates/m7b6/initramfs-a.img").is_file() else Path("work/boot-candidates/m7b6/initramfs-a.img"))
-    op=Path(args.open_initramfs) if args.open_initramfs else (W/"boot-candidates/m7b8/initramfs-a.img" if (W/"boot-candidates/m7b8/initramfs-a.img").is_file() else Path("work/boot-candidates/m7b8/initramfs-a.img"))
+    W=WORK
+    base=Path(args.base_rootfs) if args.base_rootfs else (W/"i2-base" if (W/"i2-base").is_dir() else W/"rootfs/rootfs-functional-usb-c")
+    srv=Path(args.server_initramfs) if args.server_initramfs else (W/"boot-candidates/m7b6/initramfs-a.img" if (W/"boot-candidates/m7b6/initramfs-a.img").is_file() else W/"boot-candidates/m7b6/initramfs-a.img")
+    op=Path(args.open_initramfs) if args.open_initramfs else (W/"boot-candidates/m7b8/initramfs-a.img" if (W/"boot-candidates/m7b8/initramfs-a.img").is_file() else W/"boot-candidates/m7b8/initramfs-a.img")
     cache=Path(args.package_cache) if args.package_cache else (W/"private/pkg-cache" if (W/"private/pkg-cache").is_dir() else None)
     out=build_profile(pid,p,base,srv,op,out_root=Path(args.out_root) if args.out_root else None,private=(pid=="desktop-local"),package_cache=cache,samsung_firmware=Path(args.samsung_firmware) if args.samsung_firmware else None)
     print(out)
