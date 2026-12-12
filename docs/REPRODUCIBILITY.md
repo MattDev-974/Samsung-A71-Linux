@@ -1,0 +1,108 @@
+# Reproductibilité de la base (`out/a71-base.tar.gz`)
+
+## Versions figées
+
+| Élément | Valeur | Où |
+|---|---|---|
+| Série Alpine | `v3.22` | `configs/alpine-tools.lock` |
+| Release Alpine | `3.22.8` | `configs/alpine-tools.lock`, `manifest.yaml` |
+| `apk-tools-static` | `2.14.14-r0` + SHA-256 | `configs/alpine-tools.lock` |
+| `alpine-keys` | `2.5-r0` + SHA-256 | `configs/alpine-tools.lock` |
+| Paquets installés | 63 paquets, versions exactes | `configs/alpine-packages.lock` |
+| Noyau | commit `5d80fcdbbb3fbf399d3db66b0f14497d11c9489a` | `manifest.yaml` |
+| Config noyau amont | SHA-256 `bdc55960…` | `manifest.yaml`, vérifiée par `build-kernel.sh` |
+| `bc` (build noyau) | `1.08.2-1` + SHA-256 | `configs/build-tools.lock` |
+
+`scripts/build-kernel.sh` vérifie désormais :
+
+- que `src/kernel` est bien au commit du manifeste (si l'arbre est un dépôt
+  Git) ;
+- que `configs/upstream/pmaports-sm7150.config` a le SHA-256 attendu ;
+- que l'archive `bc` téléchargée a le SHA-256 attendu.
+
+`scripts/build-base.sh` vérifie le SHA-256 de chaque archive d'outil
+téléchargée (`curl --fail`) et refuse une release Alpine différente de celle du
+verrou. Il installe exactement les versions listées dans
+`configs/alpine-packages.lock` ; pas de version flottante par défaut.
+
+## Reconstruire à l'identique
+
+Depuis la racine du dépôt, sur un hôte Linux x86_64 ou aarch64, sans root :
+
+```bash
+SOURCE_DATE_EPOCH=1767225600 ./scripts/build-base.sh out/a71-base.tar.gz
+sha256sum out/a71-base.tar.gz
+```
+
+Attendu (mesuré dans l'environnement de CI le 2026-12-12, avec GNU tar/gzip) :
+
+```text
+54e4b5a1d12cd6bffc3bbd4e06b728a5c324784c721400d9506bc96d9b4e4d2b  out/a71-base.tar.gz
+```
+
+Pour vérifier qu'un rebuild est identique :
+
+```bash
+./scripts/build-base.sh /tmp/base-a.tar.gz
+./scripts/build-base.sh /tmp/base-b.tar.gz
+cmp /tmp/base-a.tar.gz /tmp/base-b.tar.gz && echo identique
+```
+
+Le hash exact peut dépendre de la version de `tar` et `gzip` de l'hôte : c'est
+la comparaison de deux builds sur la même machine qui prouve la
+reproductibilité locale. Le contenu logique (paquets, modes, propriétaires 0:0)
+est identique.
+
+## Ce qui est fixé dans l'archive
+
+- propriétaires `0:0` et mtimes `2026-01-01T00:00:00Z` (`tar --owner`,
+  `--group`, `--mtime`, `--sort=name`) ;
+- `gzip -9n` : pas d'horodatage dans l'en-tête gzip ;
+- `/etc/a71-version` utilise `SOURCE_DATE_EPOCH` (défaut `1767225600`) et non
+  l'heure du build ;
+- `/bin/bbsuid` est en `04111` : le fichier est temporairement rendu lisible
+  pour `tar`, puis le mode exact est forcé dans l'archive. Sans cette étape,
+  un build sans root ne peut pas lire ce binaire et l'archive est incomplète.
+
+## Mettre à jour les versions
+
+1. Modifier `ALPINE_VERSION`, les versions d'outils et leurs SHA-256 dans
+   `configs/alpine-tools.lock`.
+2. Lancer une construction volontairement non figée :
+
+   ```bash
+   A71_ALLOW_FLOATING=1 ./scripts/build-base.sh /tmp/base-new.tar.gz
+   ```
+
+3. Régénérer le verrou de paquets depuis le rootfs produit :
+
+   ```bash
+   awk '/^P:/{p=substr($0,3)} /^V:/{print p"="substr($0,3)}' \
+       build/base-aarch64/lib/apk/db/installed | sort \
+       > configs/alpine-packages.lock
+   ```
+
+4. Relancer deux builds figés et vérifier `cmp`.
+5. Mettre à jour `manifest.yaml` (minirootfs officiel, SHA-256/SHA-512,
+   taille) et `docs/PROVENANCE.md`.
+
+## Limites connues
+
+- **`dist/a71-base.tar.gz` n'est pas reproductible aujourd'hui.** Il a été
+  construit quand Alpine 3.22.7 était la version courante ; Alpine supprime les
+  anciennes révisions de paquets du CDN. Un rebuild actuel produit 3.22.8 et
+  donc un hash différent. `dist/` reste utilisable, mais n'est pas une preuve
+  de reproductibilité.
+- **`--allow-untrusted` reste nécessaire** : l'index `v3.22` est signé par une
+  clé absente du paquet `alpine-keys` `2.5-r0`. Les archives d'outils sont donc
+  vérifiées par SHA-256, les paquets sont téléchargés en HTTPS depuis le CDN
+  officiel, et le verrou fige leurs versions. Ce n'est pas une vérification
+  cryptographique complète de l'index ; c'est documenté et volontaire.
+- **Avertissement apk sans root.** `apk.static` affiche
+  `ERROR: N errors updating directory permissions` quand il installe dans un
+  rootfs qui ne lui appartient pas. La sortie de `apk` est vérifiée, et
+  `build-base.sh` force les propriétaires `0:0` dans l'archive ; les modes
+  critiques (`/root` 0700, `/tmp` 1777, `/etc/shadow` 0640, `bbsuid` 04111)
+  sont contrôlés. Une construction avec `sudo` n'est jamais nécessaire.
+- La toolchain Bootlin n'est pas téléchargée par `build-base.sh` (elle ne sert
+  qu'à la chaîne noyau).

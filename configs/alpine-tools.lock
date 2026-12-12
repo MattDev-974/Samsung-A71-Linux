@@ -1,0 +1,8 @@
+# Versions figees des outils Alpine utilises par scripts/build-base.sh.
+# Mise a jour volontaire uniquement : verifier les SHA-256 puis modifier ce fichier.
+ALPINE_SERIES=v3.22
+ALPINE_VERSION=3.22.8
+APK_TOOLS_VERSION=2.14.14-r0
+APK_TOOLS_SHA256=f2d3e4815cb92e3be16e0fed045e183f02536eb3cfef0c54cab37b077117f559
+ALPINE_KEYS_VERSION=2.5-r0
+ALPINE_KEYS_SHA256=1069fa68769607690e46b0d689f1ad9b5e346be2752ece313685b4f29ec70e25

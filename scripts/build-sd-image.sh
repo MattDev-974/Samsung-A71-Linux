@@ -178,7 +178,7 @@ PY
         debugfs -R "stat $path" "$extract" 2>/dev/null | grep -Eq "Mode:[[:space:]]+$mode" ||
             die_code "$EXIT_VERIFY" "mode extrait $path"
     done
-    [ "$(debugfs -R 'cat /etc/alpine-release' "$extract" 2>/dev/null | tr -d '\r\n')" = "3.22.7" ] ||
+    [ "$(debugfs -R 'cat /etc/alpine-release' "$extract" 2>/dev/null | tr -d '\r\n')" = "3.22.8" ] ||
         die_code "$EXIT_VERIFY" "version Alpine extraite"
     [ "$(debugfs -R 'cat /etc/hostname' "$extract" 2>/dev/null | tr -d '\r\n')" = "a71" ] ||
         die_code "$EXIT_VERIFY" "hostname extrait"

@@ -45,7 +45,7 @@ case "$ROOTFS" in /dev/*) die "refus d'un chemin /dev" ;; esac
 [ -L "$ROOTFS/init" ] && [ "$(readlink "$ROOTFS/init")" = "/sbin/init" ] ||
     die "rootfs incompatible: /init -> /sbin/init absent"
 VERSION=$(tr -d '\r\n' <"$ROOTFS/etc/alpine-release" 2>/dev/null || true)
-[ "$VERSION" = "3.22.7" ] || die "version Alpine inattendue : ${VERSION:-absente}"
+[ "$VERSION" = "3.22.8" ] || die "version Alpine inattendue : ${VERSION:-absente}"
 [ -f "$ROOTFS/etc/ssh/sshd_config" ] || die "sshd_config absent"
 [ -f "$ROOTFS/reports/ownership-manifest.txt" ] || die "manifeste de proprietaires absent"
 # shellcheck disable=SC2015 # garde/fail volontaire : A && B || C

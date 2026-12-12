@@ -540,7 +540,7 @@ def main(argv):
     p.add_argument("--archive")
     p.add_argument("--apk-dir")
     p.add_argument("--packages")
-    p.add_argument("--version", default="3.22.7")
+    p.add_argument("--version", default="3.22.8")
     p.add_argument("--output", required=True)
     p.add_argument("--summary")
     p.set_defaults(func=build_db)

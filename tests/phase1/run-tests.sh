@@ -473,7 +473,7 @@ DRY_OK='kernel:
   commit: 0123456789abcdef
 distribution:
   series: v3.22
-  version: 3.22.7
+  version: 3.22.8
 toolchain:
   version: toolchain-x
 uniloader:
@@ -498,7 +498,7 @@ printf 'kernel:\n  commit: 1\nceci nest pas yaml\n' >"$TMP/dry-bad.yaml"
 check_eq "dry-run manifeste invalide" 1 "$(dry_run "$TMP/dry-bad.yaml")"
 check_eq "dry-run invalide: aucun plan" 0 "$(grep -c 'Etapes qui seraient planifiees' "$TMP/plan")"
 
-printf 'distribution:\n  series: v3.22\n  version: 3.22.7\ntoolchain:\n  version: t\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-nokernel.yaml"
+printf 'distribution:\n  series: v3.22\n  version: 3.22.8\ntoolchain:\n  version: t\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-nokernel.yaml"
 check_eq "dry-run kernel.commit absente" 1 "$(dry_run "$TMP/dry-nokernel.yaml")"
 grep -q "cle absente (kernel.commit)" "$TMP/planerr" && r=oui || r=non
 check_eq "message kernel.commit absente" oui "$r"
@@ -509,7 +509,7 @@ check_eq "dry-run distribution.version absente" 1 "$(dry_run "$TMP/dry-nodistver
 grep -q "cle absente (distribution.version)" "$TMP/planerr" && r=oui || r=non
 check_eq "message distribution.version absente" oui "$r"
 
-printf 'kernel:\n  commit: 1\ndistribution:\n  series: v3.22\n  version: 3.22.7\ntoolchain:\n  version: t\n' >"$TMP/dry-nouniloader.yaml"
+printf 'kernel:\n  commit: 1\ndistribution:\n  series: v3.22\n  version: 3.22.8\ntoolchain:\n  version: t\n' >"$TMP/dry-nouniloader.yaml"
 check_eq "dry-run uniloader.commit absente" 1 "$(dry_run "$TMP/dry-nouniloader.yaml")"
 grep -q "cle absente (uniloader.commit)" "$TMP/planerr" && r=oui || r=non
 check_eq "message uniloader.commit absente" oui "$r"
@@ -520,10 +520,10 @@ awk '/^manifest_get_or_default\(\)/,/^}/' "$ROOT/install.sh" >"$TMP/god.txt"
 check_eq "get_or_default: branche de propagation presente" 1 "$(grep -c 'return "\$rc"' "$TMP/god.txt")"
 check_eq "get_or_default: aucun repli inconditionnel" 0 "$(grep -c '^ *|| *printf' "$TMP/god.txt")"
 check_eq "dry-run distribution.series absente" 1 "$(dry_run "$TMP/dry-nodist.yaml")"
-printf 'kernel:\n  commit: 1\ndistribution:\n  series: v3.22\n  version: 3.22.7\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-notc.yaml"
+printf 'kernel:\n  commit: 1\ndistribution:\n  series: v3.22\n  version: 3.22.8\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-notc.yaml"
 check_eq "dry-run toolchain.version absente" 1 "$(dry_run "$TMP/dry-notc.yaml")"
 
-printf 'kernel:\n  commit: TODO_VERIFIER\ndistribution:\n  series: v3.22\n  version: 3.22.7\ntoolchain:\n  version: t\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-todo.yaml"
+printf 'kernel:\n  commit: TODO_VERIFIER\ndistribution:\n  series: v3.22\n  version: 3.22.8\ntoolchain:\n  version: t\nuniloader:\n  commit: 4c626a7\n' >"$TMP/dry-todo.yaml"
 check_eq "dry-run valeur structurelle TODO affichee" 0 "$(dry_run "$TMP/dry-todo.yaml")"
 grep -q "kernel.commit" "$TMP/plan" && r=oui || r=non
 check_eq "TODO listee dans le plan" oui "$r"
@@ -589,10 +589,10 @@ check_eq "manifeste 2A-2 valide" 0 "$?"
 
 mget() { ( . "$ROOT/scripts/common.sh"; manifest_get "$ROOT/manifest.yaml" "$1" ) 2>/dev/null; }
 
-check_eq "distribution.version" "3.22.7" "$(mget distribution.version)"
+check_eq "distribution.version" "3.22.8" "$(mget distribution.version)"
 check_eq "distribution.minirootfs_sha256 (64 hex)" 64 "$(printf '%s' "$(mget distribution.minirootfs_sha256)" | wc -c)"
 check_eq "distribution.minirootfs_url exacte" \
-    "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.7-aarch64.tar.gz" \
+    "https://dl-cdn.alpinelinux.org/alpine/v3.22/releases/aarch64/alpine-minirootfs-3.22.8-aarch64.tar.gz" \
     "$(mget distribution.minirootfs_url)"
 check_eq "distribution.signature non verifiee" "not_verified" "$(mget distribution.minirootfs_signature_status)"
 check_eq "toolchain.archive (.tar.xz)" "aarch64--glibc--stable-2024.05-1.tar.xz" "$(mget toolchain.archive)"
@@ -612,7 +612,7 @@ check_eq "toolchain.version resolu" "aarch64--glibc--stable-2024.05-1" "$(mget t
 
 A71_LOG_DIR="$LOGS" "$ROOT/install.sh" --dry-run >"$TMP/plan2" 2>/dev/null
 check_eq "plan affiche uniloader" 1 "$(grep -c 'uniloader     : 4c626a7' "$TMP/plan2")"
-check_eq "plan affiche Alpine 3.22.7" 1 "$(grep -c 'Alpine v3.22 3.22.7' "$TMP/plan2")"
+check_eq "plan affiche Alpine 3.22.8" 1 "$(grep -c 'Alpine v3.22 3.22.8' "$TMP/plan2")"
 
 # --------------------------------------------------------------------------
 section "14. Incrément 2B : configuration pmaports vendue"
@@ -1909,7 +1909,7 @@ ELF_AARCH64 = b"\x7fELF" + bytes([2, 1, 1, 0]) + bytes(8) + struct.pack(
     "<HHIQQQIHHHHHH", 1, 183, 1, 0, 0, 0, 0, 64, 0, 0, 0, 0, 0)
 
 
-def base(tf, version=b"3.22.7", arch=b"aarch64", busybox=ELF_AARCH64):
+def base(tf, version=b"3.22.8", arch=b"aarch64", busybox=ELF_AARCH64):
     for x in ("etc", "etc/apk", "bin", "sbin", "lib", "usr", "var"):
         d(tf, x)
     f(tf, "etc/alpine-release", version)
@@ -1953,7 +1953,7 @@ PYEOF2
 
 mkman() {
     printf 'distribution:\n  name: Alpine Linux\n  series: v3.22\n  version: %s\n  architecture: %s\n  minirootfs_url: %s\n  minirootfs_sha256: %s\n  minirootfs_sha512: %s\n  minirootfs_size: %s\n  minirootfs_signature_status: not_verified\n' \
-        "${6:-3.22.7}" "${7:-aarch64}" "$2" "$3" "$4" "$5" >"$1"
+        "${6:-3.22.8}" "${7:-aarch64}" "$2" "$3" "$4" "$5" >"$1"
 }
 
 mkfixture() {
@@ -2009,7 +2009,7 @@ printf 'distribution:\n  name: x\n' >"$R23/m-missing.yaml"
 check_eq "cle absente -> 3" 3 "$(pr_run_kind missing)"
 mkman "$R23/m-todo.yaml" "file://$R23/v2.tar.gz" "TODO_VERIFIER" "$V2_512" "$V2_SIZE"
 check_eq "TODO_* -> 3" 3 "$(pr_run_kind todo)"
-mkman "$R23/m-arch.yaml" "file://$R23/v2.tar.gz" "$V2_SUM" "$V2_512" "$V2_SIZE" 3.22.7 x86_64
+mkman "$R23/m-arch.yaml" "file://$R23/v2.tar.gz" "$V2_SUM" "$V2_512" "$V2_SIZE" 3.22.8 x86_64
 check_eq "architecture x86_64 -> 3" 3 "$(pr_run_kind arch)"
 mkman "$R23/m-short.yaml" "file://$R23/v2.tar.gz" "abc" "$V2_512" "$V2_SIZE"
 check_eq "SHA-256 trop court -> 3" 3 "$(pr_run_kind short)"
@@ -2055,7 +2055,7 @@ if [ -f "$RR/rootfs-summary.txt" ]; then
         check_eq "rapport rootfs $f" 1 "$([ -f "$RR/$f" ] && echo 1 || echo 0)"
     done
     check_eq "summary: result OK" 1 "$(grep -c '^result=OK$' "$RR/rootfs-summary.txt")"
-    check_eq "summary: version" 1 "$(grep -c '^version=3.22.7$' "$RR/rootfs-summary.txt")"
+    check_eq "summary: version" 1 "$(grep -c '^version=3.22.8$' "$RR/rootfs-summary.txt")"
     check_eq "summary: arch" 1 "$(grep -c '^apk_arch=aarch64$' "$RR/rootfs-summary.txt")"
     check_eq "summary: busybox AArch64" 1 "$(grep -c '^busybox_elf_machine=AArch64$' "$RR/rootfs-summary.txt")"
     check_eq "summary: sha256_match" 1 "$(grep -c '^sha256_match=yes$' "$RR/rootfs-summary.txt")"

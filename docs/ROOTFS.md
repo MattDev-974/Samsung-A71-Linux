@@ -11,7 +11,7 @@ passe, ni clé privée, ni clé SSH hôte.
 | Fuseau horaire | `UTC` (aucun fichier `/etc/localtime` imposé) |
 | Locale | `C.UTF-8` (musl Alpine) |
 | Clavier | non configuré (pas de `loadkeys` dans l'image minimale) |
-| Série Alpine | `v3.22`, version `3.22.7`, arch `aarch64` |
+| Série Alpine | `v3.22`, version `3.22.8`, arch `aarch64` |
 | Dépôts | `main` + `community` officiels v3.22 uniquement |
 
 ## Paquets (liste minimale justifiée)
@@ -90,7 +90,7 @@ Les modes ne viennent **jamais** de l'umask de l'hôte. L'umask `077` est
 réservé aux temporaires et rapports privés ; le rootfs cible est construit avec
 `022`, puis chaque mode est appliqué chemin par chemin depuis :
 
-1. l'archive `alpine-minirootfs-3.22.7-aarch64.tar.gz` vérifiée par SHA-256 et
+1. l'archive `alpine-minirootfs-3.22.8-aarch64.tar.gz` vérifiée par SHA-256 et
    SHA-512 ;
 2. les métadonnées tar des paquets `.apk` signés (pas l'extraction de l'hôte) ;
 3. `configs/rootfs-mode-policy.txt` pour les chemins sensibles et les fichiers

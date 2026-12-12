@@ -1,0 +1,4 @@
+# Outils de build non inclus dans la toolchain, versions et SHA-256 figes.
+BC_VERSION=1.08.2-1
+BC_URL=https://archive.archlinux.org/packages/b/bc/bc-1.08.2-1-x86_64.pkg.tar.zst
+BC_SHA256=b9e5f0d61a674c9be1a0608f3fcab766d989d9a002c37e55a74ccfc8e87027ab

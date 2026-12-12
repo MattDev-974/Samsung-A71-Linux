@@ -217,7 +217,7 @@ verify_image() {
         die_code "$EXIT_VERIFY" "607 modules attendus"
     [ -f "$extract/lib/modules/6.18.0-rc1-a71+/modules.dep" ] ||
         die_code "$EXIT_VERIFY" "modules.dep absent"
-    [ "$(tr -d '\r\n' <"$extract/etc/alpine-release")" = "3.22.7" ] ||
+    [ "$(tr -d '\r\n' <"$extract/etc/alpine-release")" = "3.22.8" ] ||
         die_code "$EXIT_VERIFY" "version Alpine"
     [ "$(tr -d '\r\n' <"$extract/etc/apk/arch")" = "aarch64" ] ||
         die_code "$EXIT_VERIFY" "architecture"
