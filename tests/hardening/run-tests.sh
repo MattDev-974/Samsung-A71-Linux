@@ -118,6 +118,12 @@ env PATH="$BIN:/usr/bin:/bin" A71_DG_TEST_MODE=1 A71_BASE="$GOOD_TAR" A71_OUT="$
 check "a71-setup --defaults --no-install" 0 "$?"
 check "archive a71-setup produite" 1 "$([ -f "$OUT" ] && echo 1 || echo 0)"
 check "trace /etc/a71-install presente" 1 "$(tar -tzf "$OUT" 2>/dev/null | grep -c 'etc/a71-install$')"
+env PATH="$BIN:/usr/bin:/bin" A71_BASE="$GOOD_TAR" A71_OUT="$TMP/refuse.tar.gz" \
+    "$ROOT/scripts/a71-setup.sh" --defaults >/dev/null 2>&1
+check "--defaults sans cible refuse" 1 "$?"
+env PATH="$BIN:/usr/bin:/bin" A71_BASE="$GOOD_TAR" \
+    "$ROOT/scripts/a71-setup.sh" --option-inconnue >/dev/null 2>&1
+check "option inconnue refusee" 1 "$?"
 
 printf '\nDetection de blobs\n'
 check "depot sans blob" 0 "$("$ROOT/scripts/check-no-blobs.sh" >/dev/null 2>&1; echo $?)"
