@@ -5,6 +5,7 @@
 # DHCP on 172.16.42.0/24 (RNDIS interface) and 172.16.43.0/24 (ECM interface)
 # and runs sshd, so `ssh root@172.16.42.1` works on Linux, macOS and Windows.
 set -eu
+# shellcheck disable=SC3040 # pipefail est teste avant usage
 if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 
 CFS=/sys/kernel/config

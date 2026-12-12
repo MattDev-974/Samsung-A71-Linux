@@ -32,6 +32,9 @@ jobs:
       - name: ShellCheck (aucun diagnostic toléré)
         run: |
           shellcheck -x scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          shellcheck -x -s sh base/init base/sbin/a71-system \
+            base/usr/local/bin/wifi-connect base/usr/local/sbin/usb-gadget.sh \
+            initramfs/init base/etc/init.d/* base/etc/local.d/*
       - name: Syntaxe bash
         run: |
           bash -n scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh

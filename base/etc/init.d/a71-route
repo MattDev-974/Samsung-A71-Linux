@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
 description="Default route through the PC (internet sharing)"
 
 depend() {

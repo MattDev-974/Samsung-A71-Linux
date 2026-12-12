@@ -116,7 +116,7 @@ cat <<EOF
   ssh     : ssh root@172.16.42.1  (USB RNDIS)
             ssh root@172.16.43.1  (USB CDC-ECM)
   wifi    : wifi-connect "<SSID>" "<password>"
-  usb ifs : $(ls /sys/class/net 2>/dev/null | tr '\n' ' ')
+  usb ifs : $(printf '%s\n' /sys/class/net/* | sed 's|.*/||' | tr '\n' ' ')
 
 EOF
 

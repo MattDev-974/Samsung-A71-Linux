@@ -1,4 +1,5 @@
 #!/sbin/openrc-run
+# shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
 description="A71 USB network addressing, DHCP server and default route"
 
 depend() {
@@ -64,6 +65,9 @@ start() {
 
 stop() {
     ebegin "Stopping USB network"
-    kill $(cat /run/dnsmasq.pid 2>/dev/null) 2>/dev/null
+    pid=$(cat /run/dnsmasq.pid 2>/dev/null || true)
+    if [ -n "$pid" ]; then
+        kill "$pid" 2>/dev/null || true
+    fi
     eend 0
 }
