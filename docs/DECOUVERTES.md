@@ -1,0 +1,350 @@
+# Journal des découvertes techniques
+
+Ce document centralise les faits **intéressants et réutilisables** découverts
+pendant le développement : structure des images, adresses, contenu des
+initramfs, options du noyau, contraintes du bootloader, résultats de tests.
+
+Il ne remplace pas :
+
+- [`AUDIT.md`](AUDIT.md) — problèmes et risques ;
+- [`HARDWARE-STATUS.md`](HARDWARE-STATUS.md) — état matériel ;
+- [`A-TESTER.md`](A-TESTER.md) — procédures restant à valider sur téléphone ;
+- [`TESTLOG.md`](TESTLOG.md) — historique des essais.
+
+## Conventions de confiance
+
+Chaque affirmation porte un marqueur :
+
+| Marqueur | Signification |
+|---|---|
+| **[V]** | vérifié dans le dépôt ou par une commande reproductible hors appareil |
+| **[R]** | reproduit (build, hash, comparaison bit-à-bit) |
+| **[D]** | documenté historiquement, non revérifié dans cette session |
+| **[M]** | mesuré sur le téléphone (date à préciser) |
+| **[N]** | non vérifié, hypothèse ou information manquante |
+| **[É]** | étude/raisonnement, pas une mesure |
+
+Règles :
+
+- ne jamais noter un secret, une clé privée ou un firmware ;
+- toujours indiquer la commande ou le fichier qui permet de revérifier ;
+- dater les mesures appareil ;
+- si une information change, corriger l'entrée plutôt que la dupliquer.
+
+## Index des fiches
+
+| # | Sujet | Confiance |
+|---|---|---|
+| D-001 | Structure de `dist/boot.img` | [V] [R] |
+| D-002 | Le « kernel » du boot.img est uniLoader | [V] [D] |
+| D-003 | Contenu de l'initramfs embarqué | [V] |
+| D-004 | Adresses de l'en-tête boot : déclaratives, pas runtime | [V] [É] |
+| D-005 | Adresses runtime candidates de uniLoader/noyau | [D] [N] |
+| D-006 | Carte RAM du SM7150 | [D] [N] |
+| D-007 | Le rootfs n'est pas dans le boot.img | [V] [D] |
+| D-008 | Wi-Fi en modules et options noyau utiles | [V] |
+| D-009 | Base Alpine reproductible 3.22.8 | [R] |
+| D-010 | `dist/` est un instantané 3.22.7 non reproductible | [D] [R] |
+| D-011 | Chaîne legacy `build.sh` cassée | [V] |
+| D-012 | Garde-fous disque et `--dry-run` | [V] |
+| D-013 | USERDATA `/dev/sda32` non prouvée | [N] |
+| D-014 | DTB Android versionné et contrôle anti-blob | [V] |
+| D-015 | CI : ShellCheck 0.11 et permission `workflows` | [V] |
+| D-016 | Kexec / chargeur « BIOS » : ce qui est activé | [V] [N] |
+
+---
+
+## D-001 — Structure de `dist/boot.img`
+
+**Confiance : [V] [R]** — analysé et reconstruit hors appareil.
+
+Image Android boot **v2**, page 4096, taille apparente **67 108 864 o**
+(64 Mio), fichier creux (~39 Mio sur disque), **sans AVB**.
+
+| Offset | Taille | Contenu |
+|---:|---:|---|
+| `0` | 4 096 | en-tête Android v2 |
+| `4 096` | 41 280 904 | kernel = uniLoader |
+| `41 287 680` | 97 | ramdisk cpio.gz vide |
+| `41 291 776` | 388 050 | DTB Android/Lineage |
+| `41 680 896` | 25 427 968 | zéros jusqu'à 64 Mio |
+
+```text
+boot.img   04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e
+kernel     18c93df95bc8a475f388e76509567fc10e6c3530d335edefbc625c67f1c478dd
+ramdisk    9219131c397eec370be38c754b2118e4b54666811401f7a6359661cdffcf596b
+dtb        451e5946f841fab9ad8b65b16e328e03560c64001c4d5600bcac3d016a023c14
+```
+
+Commande :
+
+```bash
+./scripts/analyze-stock-boot.sh --input dist/boot.img --output /tmp/boot-analysis
+```
+
+**Conséquence** : le boot.img publié est auto-contenu ; le rootfs est ailleurs.
+
+## D-002 — Le « kernel » du boot.img est uniLoader
+
+**Confiance : [V] pour les chaînes observées, [D] pour l'identité historique.**
+
+Le slot kernel (41 280 904 o) contient uniLoader, pas directement `Image` :
+
+- chaîne `Linux version` à l'offset `15 122 568` ;
+- chaîne `uniLoader` à l'offset `41 274 827` ;
+- [`HISTORICAL-RUNTIME.md`](HISTORICAL-RUNTIME.md) indique que ce binaire est
+  identique à `work/uniLoader/uniLoader` et que l'`Image` embarquée est le
+  build #35.
+
+**Conséquence** : modifier le noyau ou le DTB impose de reconstruire uniLoader
+puis de reflasher `BOOT` avec la stratégie actuelle.
+
+## D-003 — Contenu de l'initramfs embarqué
+
+**Confiance : [V]** — extrait du binaire uniLoader.
+
+| Élément | Valeur |
+|---|---|
+| Flux gzip | offset `25 845 760` dans le slot kernel |
+| Taille décompressée | **33 122 816 o** |
+| Format | cpio newc |
+| Entrées | **808** |
+| BusyBox | 919 304 o |
+| `usr/sbin/sshd` | 526 824 o |
+| Modules `.ko` | **13** (ath10k, remoteproc, rpmsg, rtc…) |
+| `/init` | 1 831 o (version historique) |
+| `/sbin/a71-system` | 4 890 o |
+| `apk`, OpenRC, `/sbin/init` | **absents** |
+| `wpa_supplicant`, `dnsmasq`, `chronyd` | **absents** dans cette version |
+
+DTB mainline embarqué : offset `25 755 648`, taille **88 332 o**.
+
+**Conséquence** : c'est un mini-système BusyBox de secours (réseau USB/SSH),
+pas un Alpine complet. `switch_root` bascule vers la carte SD quand elle est
+trouvée.
+
+## D-004 — Adresses de l'en-tête boot : déclaratives, pas runtime
+
+**Confiance : [V] pour les valeurs, [É] pour l'incohérence.**
+
+```text
+kernel_addr  = 0x0000_8000
+ramdisk_addr = 0x0100_0000
+tags_addr    = 0x0000_0100
+dtb_addr     = 0x01f0_0000
+```
+
+Un kernel de 41 280 904 o (≈ 39,4 Mio) chargé à `0x8000` couvrirait le ramdisk
+(`0x1000000`) et le DTB (`0x1f00000`). Ces champs ne peuvent donc pas être des
+adresses physiques absolues telles quelles.
+
+`manifest.yaml` les classe en `boot_image.legacy_observed` ;
+`boot_image.validated.*` reste `TODO_VERIFIER`.
+
+**Conséquence** : ne jamais calculer une adresse runtime à partir de ces
+valeurs.
+
+## D-005 — Adresses runtime candidates de uniLoader/noyau
+
+**Confiance : [D] pour les essais, [N] pour la valeur finale.**
+
+- `0x80080000` (RAM basse) et `0xaa200000` (RAM haute) ont été testés comme
+  adresses de chargement du noyau ;
+- l'audit historique cite `0xa4c00000`, `0xaa200000`, `0xa1c17000` pour
+  uniLoader, mais ces valeurs ne sont pas dans le dépôt ;
+- aucun candidat n'est confirmé.
+
+**Pour mesurer** (sur téléphone) : `cat /proc/iomem`, `dmesg | grep -i memory`,
+et instrumentation précoce d'uniLoader.
+
+## D-006 — Carte RAM du SM7150
+
+**Confiance : [D] [N].**
+
+- RAM utilisable observée : **5,4 Gio** ;
+- deux plages commençant à `0x8000_0000` et `0x1_0000_0000` ;
+- trou entre `0xC000_0000` et `0x1_0000_0000` ;
+- bornes exactes des plages : **non documentées** dans le dépôt.
+
+**Conséquence** : `patch-dtb-mem.py` déclare deux plages ; une seule plage
+couvrant le trou provoque un blocage dans `map_mem`.
+
+## D-007 — Le rootfs n'est pas dans le boot.img
+
+**Confiance : [V] [D].**
+
+- `boot.img` ne contient que uniLoader + ramdisk vide + DTB Android + zéros ;
+- le rootfs Alpine est dans `dist/a71-base.tar.gz` / `out/a71-base.tar.gz` ;
+- au runtime historique, la racine était `/dev/mmcblk2p1` en ext4.
+
+**Conséquence** : changer un paquet, un service ou une configuration ne
+demande **aucun reflash** de `BOOT`.
+
+## D-008 — Wi-Fi en modules et options noyau utiles
+
+**Confiance : [V]** — lu dans `artifacts/kernel.config`.
+
+```text
+CONFIG_ATH10K=m
+CONFIG_ATH10K_SNOC=m
+CONFIG_CFG80211=m
+CONFIG_MAC80211=m
+CONFIG_RFKILL=m
+CONFIG_KEXEC=y
+CONFIG_KEXEC_FILE=y
+CONFIG_MMC=y
+CONFIG_MMC_SDHCI=y
+CONFIG_EXT4_FS=y
+CONFIG_VFAT_FS=y
+CONFIG_CRYPTO_SHA256=y
+```
+
+**Conséquences** :
+
+- un test de pilote Wi-Fi **module-only** se fait en copiant le `.ko` sur la SD,
+  sans reflasher `BOOT` ;
+- un changement de config noyau, de code intégré ou de DTB impose aujourd'hui
+  un reflash de `BOOT` ;
+- kexec, MMC, ext4 et FAT sont activés : l'option « premier étage Linux +
+  kexec » est techniquement plausible, mais **non testée sur ce téléphone**.
+
+## D-009 — Base Alpine reproductible 3.22.8
+
+**Confiance : [R].**
+
+```text
+Alpine 3.22.8
+63 paquets aux versions exactes (configs/alpine-packages.lock)
+SHA-256 de out/a71-base.tar.gz : 942d50786cb74e9eee5261e7c531cdfa31a706d6841192dbb6b61daa0656b2df
+deux builds consécutifs : identiques
+```
+
+Procédure et limites : [`REPRODUCIBILITY.md`](REPRODUCIBILITY.md).
+
+## D-010 — `dist/` est un instantané 3.22.7 non reproductible
+
+**Confiance : [D] [R].**
+
+- `dist/a71-base.tar.gz` a été construit quand Alpine 3.22.7 était courant ;
+- Alpine ne conserve pas les anciennes révisions de paquets sur le CDN ;
+- un rebuild actuel produit 3.22.8 et un hash différent.
+
+**Conséquence** : `dist/` reste utilisable mais n'est pas une preuve de
+reproductibilité. Ne pas promettre un rebuild bit-à-bit de ce fichier.
+
+## D-011 — Chaîne legacy `build.sh` cassée
+
+**Confiance : [V].**
+
+`build.sh` appelle `build-rootfs.sh`, qui copie `rootfs/`, alors que `rootfs/`
+n'existe pas. Il manque aussi `src/kernel`, `src/uniLoader`, `toolchain/`,
+`android/dtb`.
+
+**Conséquence** : la chaîne qui fonctionne est `build-base.sh` →
+`a71-setup.sh` → `a71-install.sh`. `build.sh` doit être réparé ou remplacé par
+un message explicite.
+
+## D-012 — Garde-fous disque et `--dry-run`
+
+**Confiance : [V]** — 20 tests hermétiques.
+
+`scripts/lib/disk-guard.sh` refuse :
+
+- un disque non amovible (`RM != 1`) ;
+- le disque système (`/`, `/boot`) ;
+- une partition montée, le swap, un holder ;
+- une cible en lecture seule.
+
+Puis il affiche modèle/taille/transport et exige la saisie exacte du chemin.
+`--dry-run` valide tout sans écrire.
+
+## D-013 — USERDATA `/dev/sda32` non prouvée
+
+**Confiance : [N]** — point critique.
+
+Le dépôt ne contient aucune preuve que `/dev/sda32` est bien la partition
+USERDATA du SM-A715F. Un mauvais numéro peut effacer une autre partition.
+
+**Procédure** : [`A-TESTER.md`](A-TESTER.md), test T3. À faire en lecture seule
+d'abord, avec sauvegarde complète.
+
+## D-014 — DTB Android versionné et contrôle anti-blob
+
+**Confiance : [V].**
+
+- `artifacts/android.dtb` = DTB Android/Lineage, SHA-256 `451e5946…`, présent
+  aussi dans le slot `dtb` de `dist/boot.img` ;
+- ce n'est pas un firmware exécutable, mais il est dérivé d'une image Android ;
+- `scripts/check-no-blobs.sh` échoue sur `.mbn`, `.b00`, `.mdt`, `.pit`,
+  `.tar.md5`, etc., et **avertit seulement** pour `artifacts/android.dtb` ;
+- aucun firmware Samsung n'est versionné.
+
+**Décision ouverte** : retirer `artifacts/android.dtb` et `dist/` du dépôt, ou
+assumer leur statut legacy (voir audit C1/C2).
+
+## D-015 — CI : ShellCheck 0.11 et permission `workflows`
+
+**Confiance : [V].**
+
+- `ubuntu-latest` embarque ShellCheck 0.11, qui signale `SC2329` sur les
+  fonctions `cleanup()` appelées via `trap` ;
+- corrigé dans la PR #4 (`SC2317,SC2329` justifiés + suppression d'une fonction
+  morte) ;
+- le jeton de développement n'avait pas la permission GitHub `workflows` :
+  `.github/workflows/ci.yml` a dû être ajouté par le mainteneur ;
+- avertissement restant : `actions/checkout@v4` utilise Node.js 20, déprécié
+  par GitHub Actions.
+
+## D-016 — Kexec / chargeur « BIOS » : ce qui est activé
+
+**Confiance : [V] pour les options, [N] pour le fonctionnement runtime.**
+
+`CONFIG_KEXEC=y`, `CONFIG_KEXEC_FILE=y`, MMC, ext4 et FAT sont activés dans la
+config publiée. Cela rend crédible un premier étage Linux qui monte la SD puis
+`kexec` un noyau de test, sans reflasher `BOOT`.
+
+Mais :
+
+- `kexec` n'a **pas été testé** sur ce SM7150 avec `sboot` ;
+- uniLoader, tel qu'utilisé, **embarque** les blobs et ne lit pas la SD ;
+- un vrai chargeur disque devrait implémenter MMC + système de fichiers +
+  vérification + fallback, ce qui déplace le risque vers le tout premier étage.
+
+**Recommandation** : module-only d'abord, puis kexec (B) si l'itération noyau
+devient fréquente, chargeur disque (C) seulement si un menu multi-noyaux est
+nécessaire.
+
+---
+
+## Questions ouvertes
+
+| # | Question | Comment trancher |
+|---|---|---|
+| Q-01 | `/dev/sda32` est-elle USERDATA ? | T3, lecture seule + sauvegarde |
+| Q-02 | Nœuds MMC réels de la carte SD ? | T10 (`/sys/class/mmc_host`) |
+| Q-03 | Adresses runtime uniLoader/noyau/DTB ? | `/proc/iomem`, dmesg, instrumentation |
+| Q-04 | Kexec fonctionne-t-il sur ce SM7150 ? | prototype B sur appareil |
+| Q-05 | Le DTB Android doit-il rester versionné ? | décision C1/C2 |
+| Q-06 | `--allow-untrusted` peut-il être retiré ? | nouvelle clé Alpine dans `alpine-keys` |
+| Q-07 | `tests/phase1` peut-il devenir hermétique ? | remplacer les dépendances `work/` par des fixtures |
+| Q-08 | Actions GitHub à jour (Node 20 → 24) ? | PR avec permission `workflows` |
+
+## Modèle pour une nouvelle fiche
+
+````markdown
+## D-0XX — Titre court
+
+**Confiance : [V|R|D|M|N|É]** — date, contexte.
+
+Fait observé.
+
+Preuve / commande :
+
+```bash
+commande reproductible
+```
+
+Conséquence pratique.
+
+À faire / question restante.
+````
