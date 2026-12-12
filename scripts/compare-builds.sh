@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# shellcheck disable=SC2317 # fonctions de nettoyage appelees indirectement via trap
+# shellcheck disable=SC2317,SC2329 # fonctions de nettoyage appelees indirectement via trap
 # shellcheck shell=bash
 #
 # compare-builds.sh - compare deux sorties de scripts/kernel-build.sh et produit
@@ -72,8 +72,6 @@ done
 [ -d "$(dirname "$OUT")" ] || { say "repertoire du rapport absent"; exit "$EXIT_INVALID"; }
 
 field() { sed -n "s/^$2=//p" "$1/build-summary.txt" | head -1; }
-
-sha_of() { sha256sum "$1" 2>/dev/null | cut -d' ' -f1; }
 
 A_IMG=$(field "$A" image_sha256)
 B_IMG=$(field "$B" image_sha256)
