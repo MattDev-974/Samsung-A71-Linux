@@ -41,6 +41,24 @@ sboot
 On ne met **jamais** le DTB mainline dans l’en-tête : `sboot` le refuse et
 repasse en Download mode.
 
+## 2 bis. Adresse de chargement et mémoire
+
+U-Boot n’a **pas d’étage SPL** (`CONFIG_SPL` désactivé) : `sboot` charge
+`u-boot.bin` directement en **DRAM** à `0x8000_8000` (`kernel_addr=0x8000`
+depuis la base `0x8000_0000`), comme l’image connue. Le binaire est
+position-indépendant (`CONFIG_POSITION_INDEPENDENT=y`, `TEXT_BASE=0`) :
+la pile initiale est calculée relativement à `__bss_start` (+`0x180000`
+après l’image), puis U-Boot se relocalise au sommet de la RAM détectée
+(`ram_top`) :
+
+- `safe` : sommet de la deuxième banque, `0x1_FCB0_0000` ;
+- `debug`/`base` : sommet réel lu dans SMEM.
+
+**SMEM n’est pas de la SRAM** : c’est une zone de DRAM réservée à
+`0x8600_0000`, qui contient la table des partitions RAM
+(`SMEM_USABLE_RAM_PARTITION_TABLE`). La SRAM interne est utilisée par les
+étages précédents (XBL/ABL), pas par U-Boot.
+
 ## 3. Les deux DTB
 
 | DTB | Où | Rôle |
