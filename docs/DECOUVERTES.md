@@ -395,17 +395,20 @@ A71 ajouté). `scripts/build-uboot.sh` assemble le `boot.img` candidat avec
 
 **Confiance : [V]** — extraction et compilation hors appareil, 2026-12-14.
 
-| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot mainline brut (91 896 o) | U-Boot + overlay (91 944 o) |
-|---|---|---|---|
-| mémoire | deux plages | taille 0 | deux plages |
-| SD | `no-1-8-v`, 50 MHz | absents | ajoutés |
-| USB | `peripheral` | `otg` + role-switch | `peripheral`, role-switch supprimé |
-| DSI/panneau | activé | désactivé | désactivé |
-| Wi-Fi | `okay` | `disabled` | `disabled` |
-| simplefb / reserved-memory | identiques | identiques | identiques |
+| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot base (91 896 o) | U-Boot debug (91 880 o) | U-Boot safe (91 944 o) |
+|---|---|---|---|---|
+| mémoire | deux plages | taille 0 | taille 0 | deux plages |
+| SD | `no-1-8-v`, 50 MHz | mainline | mainline | ajoutés |
+| USB | `peripheral` | `otg` + role-switch | `peripheral` | `peripheral` |
+| DSI/panneau | activé | désactivé | désactivé | désactivé |
+| Wi-Fi | `okay` | `disabled` | `disabled` | `disabled` |
+| simplefb / reserved-memory | identiques | identiques | identiques | identiques |
+
+Variantes : `base` (référence), `debug` (minimum console USB),
+`safe` (mémoire + SD + USB, recommandé premier boot).
 
 Le DTB uniLoader est une version **patchée fonctionnelle**, pas le mainline
-brut. Ces patches sont repris dans `uboot/dts/a71-uboot.dtsi` pour U-Boot.
+brut. Ces patches sont repris dans `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` pour U-Boot.
 L'écran et le Wi-Fi restent désactivés côté U-Boot (headless) ; le noyau les
 réactive avec son DTB chargé depuis la SD.
 
@@ -430,7 +433,7 @@ Différences non reprises (volontairement ou non critiques) :
 
 **Le patch source d'origine n'est pas dans le dépôt.** Si tu retrouves le
 fichier de patch ou l'arbre uniLoader modifié, il faut le comparer à
-`uboot/dts/a71-uboot.dtsi` pour récupérer d'éventuelles modifications
+`uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` pour récupérer d'éventuelles modifications
 invisibles dans le binaire.
 
 ---

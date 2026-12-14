@@ -1,0 +1,12 @@
+/*
+ * Variante « debug » : minimum pour avoir une console USB avant Linux.
+ *
+ * Le DTB mainline a dr_mode="otg" + usb-role-switch. U-Boot n'a pas de
+ * driver de role-switch sur ce chemin ; on force le mode peripheral pour
+ * que le gadget ACM/RNDIS (console USB) puisse fonctionner.
+ */
+
+&usb_1_dwc3 {
+	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+};

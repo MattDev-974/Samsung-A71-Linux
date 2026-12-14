@@ -1,0 +1,22 @@
+/*
+ * Variante « safe » : correctifs de fiabilité pour le premier boot.
+ *
+ * Repris du DTB fonctionnel d'uniLoader :
+ *   - mémoire : deux plages (trous du SM7150) ;
+ *   - carte SD : pas de 1.8 V, plafond 50 MHz.
+ *
+ * L'écran et le Wi-Fi restent désactivés : inutiles au chargeur headless,
+ * et le noyau les réactivera avec son propre DTB depuis la SD.
+ */
+
+/ {
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000 0x1 0x0 0x0 0xfcb00000>;
+	};
+};
+
+&sdhc_2 {
+	no-1-8-v;
+	max-frequency = <50000000>;
+};

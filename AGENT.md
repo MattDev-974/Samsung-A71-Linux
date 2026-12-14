@@ -52,14 +52,19 @@ au headless.
 
 Le DTB d'uniLoader (88 332 o, `1a06b9e4…`) est une version **patchée** :
 mémoire en deux plages, SD `no-1-8-v`/50 MHz, USB `peripheral`, DSI/Wi-Fi
-actifs. Le DTB U-Boot mainline brut (91 896 o) a mémoire 0, USB `otg`, DSI/
-Wi-Fi désactivés. L'overlay `uboot/dts/a71-uboot.dtsi` applique mémoire + SD +
-USB ; DSI/Wi-Fi restent désactivés (headless). DTB U-Boot final : 91 944 o,
-SHA-256 `4422c5e6…`.
+actifs. U-Boot est construit en trois variantes :
+
+- `base` : DTB mainline brut (91 896 o), mémoire 0, USB `otg`, SD mainline ;
+- `debug` : USB `peripheral` seulement (91 880 o), **minimum pour la console
+  USB** ;
+- `safe` : mémoire + SD + USB (91 944 o), **recommandé pour le premier test**.
+
+L'overlay est dans `uboot/dts/a71-uboot-debug.dtsi` et
+`uboot/dts/a71-uboot-safe.dtsi`. DSI/Wi-Fi restent désactivés (headless).
 
 Le patch source d'origine (fait avec une autre IA) n'est pas dans le dépôt.
 Le diff sémantique a récupéré les correctifs critiques ; si le patch original
-est retrouvé, le comparer à `uboot/dts/a71-uboot.dtsi` avant de continuer.
+est retrouvé, le comparer à `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` avant de continuer.
 
 ## 3. Fichiers importants
 
@@ -72,7 +77,8 @@ docs/A-TESTER.md               procédures appareil (T1…T12)
 
 scripts/build-uboot.sh         build U-Boot + boot.img candidat
 uboot/configs/a71.config       fragment de config
-uboot/dts/a71-uboot.dtsi       overlay DTB A71
+uboot/dts/a71-uboot-debug.dtsi console USB minimale
+uboot/dts/a71-uboot-safe.dtsi  mémoire + SD + USB
 scripts/collect-sd-hardware.sh collecte lecture seule sur téléphone
 
 bootloader/common/             lecteur A71BOOT + SHA-256 bare-metal
@@ -89,14 +95,19 @@ bash tests/installer/run-tests.sh
 bash tests/hardening/run-tests.sh
 shellcheck -x scripts/*.sh install.sh build.sh
 
-# build U-Boot + boot.img candidat
+# build U-Boot + boot.img candidat (safe par défaut)
 CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh
 
-# sortie
-out/uboot/boot-uboot-UNTESTED.img
-out/uboot/SHA256SUMS
-out/uboot/UNTESTED.txt
-out/uboot/analysis/stock-boot-analysis.txt
+# variantes
+A71_UBOOT_VARIANT=base  CROSS_COMPILE=… ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=debug CROSS_COMPILE=… ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=safe  CROSS_COMPILE=… ./scripts/build-uboot.sh
+
+# sorties
+out/uboot/<variante>/boot-uboot-<variante>-UNTESTED.img
+out/uboot/<variante>/SHA256SUMS
+out/uboot/<variante>/UNTESTED.txt
+out/uboot/<variante>/analysis/stock-boot-analysis.txt
 
 # tests du lecteur C
 make -C bootloader/host test

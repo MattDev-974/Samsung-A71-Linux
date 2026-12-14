@@ -61,18 +61,30 @@ Le DTB embarqué dans uniLoader (`88 332` octets,
 fonctionnelle. Le DTB U-Boot construit depuis la source mainline fait
 `91 896` octets avant overlay, `91 944` après.
 
-| Point | uniLoader | U-Boot mainline brut | U-Boot après overlay |
-|---|---|---|---|
-| `model` / `compatible` | Samsung A71 / sm7150 | identique | identique |
-| `/memory` | deux plages `0x80000000` + `0x1_00000000` | taille `0` | deux plages |
-| SD `mmc@8804000` | `no-1-8-v`, `max-frequency=50 MHz` | absents | ajoutés |
-| USB `usb@a600000` | `dr_mode="peripheral"`, sans role-switch | `otg` + `usb-role-switch` | `peripheral`, role-switch supprimé |
-| DSI / panneau | activé (`panel@0`) | désactivé | désactivé (headless) |
-| Wi-Fi | `status="okay"` + 5 supplies | `disabled` | `disabled` (le noyau gère) |
-| simplefb | `0x9c000000`, 1080×2400 | identique | identique |
-| reserved-memory | identique | identique | identique |
+| Point | uniLoader | U-Boot base | U-Boot debug | U-Boot safe |
+|---|---|---|---|---|
+| Taille DTB | 88 332 o | 91 896 o | 91 880 o | 91 944 o |
+| `/memory` | deux plages | taille 0 | taille 0 | deux plages |
+| SD `mmc@8804000` | `no-1-8-v`, 50 MHz | mainline | mainline | ajoutés |
+| USB `usb@a600000` | `peripheral` | `otg` + role-switch | `peripheral` | `peripheral` |
+| DSI / panneau | activé | désactivé | désactivé | désactivé |
+| Wi-Fi | `okay` | `disabled` | `disabled` | `disabled` |
+| simplefb | `0x9c000000` | identique | identique | identique |
 
-Les correctifs historiques sont dans `uboot/dts/a71-uboot.dtsi` et sont
+Trois variantes de build :
+
+| Variante | Contenu | Usage |
+|---|---|---|
+| `base` | DTB mainline brut, aucun patch | référence / comparaison |
+| `debug` | USB `peripheral` seulement | **minimum pour une console USB** |
+| `safe` | mémoire + SD + USB | **recommandé pour le premier boot** |
+
+La variante `debug` est le minimum pour déboguer sans écran : elle ne suppose
+rien sur la mémoire (U-Boot retombe sur le DTB Android fourni par `sboot`) et
+laisse la SD aux réglages mainline. `safe` ajoute les correctifs de fiabilité
+mémoire/SD repris d'uniLoader.
+
+Les correctifs historiques sont dans `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` et sont
 ajoutés par `scripts/build-uboot.sh`. L'écran et le Wi-Fi restent désactivés
 côté U-Boot : inutiles pour un chargeur headless, et le noyau utilisera son
 propre DTB depuis la SD.
@@ -95,7 +107,8 @@ propre DTB depuis la SD.
   (`91 896` octets) ajouté en fin de fichier ;
 - `boot.img` candidat assemblé avec `scripts/mkbootimg.py` :
   `kernel=U-Boot`, `ramdisk` vide, `dtb=artifacts/android.dtb`, 64 Mio ;
-- DTB U-Boot : `91 944` octets, SHA-256 `4422c5e6…` (après overlay) ;
+- variantes construites : `base`, `debug`, `safe` (DTB `91 896`, `91 880`,
+  `91 944` octets) ;
 - en-tête relu : v2, page 4096, `kernel_size=1 643 536`,
   `dtb_size=388 050`, `cmdline=console=tty0` ;
 - le script `scripts/build-uboot.sh` rejoue ces étapes et produit
@@ -140,10 +153,17 @@ C’est le meilleur filet de sécurité connu pour un appareil à écran cassé.
 ## 8. Reproduction
 
 ```bash
+# recommandé pour le premier test
 ./scripts/build-uboot.sh
+
+# variantes
+A71_UBOOT_VARIANT=base  ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=debug ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=safe  ./scripts/build-uboot.sh
 ```
 
-Sortie par défaut : `out/uboot/boot-uboot-UNTESTED.img` + `SHA256SUMS`.
+Sorties : `out/uboot/<variante>/boot-uboot-<variante>-UNTESTED.img`,
+`SHA256SUMS`, `UNTESTED.txt`, `header.txt`, `analysis/`.
 Dépendances hôte : `git make gzip curl python3 bison flex xxd` et la toolchain
 Bootlin épinglée (ou `CROSS_COMPILE=…`). Le script vérifie chaque outil et
 refuse de continuer sans la toolchain. Les outils EFI capsule sont désactivés
