@@ -113,7 +113,8 @@ Le validateur doit afficher `RESULTAT : CONTRAT OK`. Il vérifie notamment :
 - DTB Android identique à `artifacts/android.dtb` (obligatoire pour `sboot`) ;
 - ramdisk cpio.gz vide ;
 - U-Boot présent dans le noyau ;
-- `/memory` vide (mémoire lue dans SMEM) ;
+- mémoire : les deux banques uniLoader exactes pour `safe`, ou `/memory`
+  vide → SMEM pour `debug`/`base` ;
 - USB en `peripheral`, sans role-switch, avec le seul PHY QUSB2 ;
 - environnement headless : `bootcmd=run fastboot`, buffer LMB
   (`fastboot_addr_r`) et non l'adresse Kconfig hors RAM ;
