@@ -1,0 +1,30 @@
+/*
+ * Overrides A71 pour le DTB embarqué dans U-Boot.
+ *
+ * Le DTB mainline brut ne contient pas les correctifs historiques nécessaires
+ * au boot fonctionnel :
+ *   - mémoire : deux plages (le bootloader Android fournit la taille réelle,
+ *     mais on la fixe aussi côté U-Boot pour ne pas en dépendre) ;
+ *   - carte SD : pas de 1.8 V, plafond 50 MHz ;
+ *   - USB : mode peripheral pour le gadget ECM/RNDIS et la console USB.
+ *
+ * L'écran/DSI et le Wi-Fi restent désactivés : inutiles pour le chargeur
+ * headless, et le noyau les réactivera avec son propre DTB.
+ */
+
+/ {
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000 0x1 0x0 0x0 0xfcb00000>;
+	};
+};
+
+&sdhc_2 {
+	no-1-8-v;
+	max-frequency = <50000000>;
+};
+
+&usb_1_dwc3 {
+	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+};

@@ -59,6 +59,10 @@ for f in sm7150.dtsi sm7150-samsung-a715f.dts pm6150.dtsi pm6150l.dtsi; do
 done
 grep -q 'samsung,a715f' "$DTS_DIR/sm7150-samsung-a715f.dts" ||
     die "DTS A71 inattendu : compatible samsung,a715f absent"
+# Correctifs historiques repris du DTB fonctionnel d'uniLoader :
+# mémoire, carte SD sans 1.8 V / 50 MHz, USB peripheral.
+cat "$ROOT/uboot/dts/a71-uboot.dtsi" >>"$DTS_DIR/sm7150-samsung-a715f.dts"
+cp "$DTS_DIR/sm7150-samsung-a715f.dts" "$SRC/dts/upstream/src/arm64/qcom/sm7150-samsung-a715f.dts"
 cp "$ROOT/uboot/configs/a71.config" "$SRC/configs/a71.config"
 
 info ">> configuration U-Boot (qcom_defconfig + qcom-phone + a71)"
@@ -92,7 +96,7 @@ python3 "$ROOT/scripts/mkbootimg.py" \
     --page-size 4096 >/dev/null
 truncate -s 67108864 "$IMG"
 
-python3 "$ROOT/scripts/android_boot.py" --input "$IMG" --output "$OUTDIR/analysis" >/dev/null
+python3 "$ROOT/scripts/android_boot.py" --input "$IMG" --output "$OUTDIR/analysis" --force >/dev/null
 grep -E '^(header_version|page_size|kernel_size|ramdisk_size|dtb_size|cmdline)=' \
     "$OUTDIR/analysis/stock-boot-analysis.txt" >"$OUTDIR/header.txt"
 

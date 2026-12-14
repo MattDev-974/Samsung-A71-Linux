@@ -54,6 +54,7 @@ Règles :
 | D-017 | Adresses et absence de stockage dans uniLoader | [V] |
 | D-018 | Données DTS de la carte SD (SDHC2, GCC, RPMh, GPIO) | [V] |
 | D-019 | U-Boot a des pilotes bare-metal sm7150 (MMC, GCC, pinctrl, RPMh) | [V] |
+| D-020 | DTB U-Boot vs DTB uniLoader : patches nécessaires | [V] |
 
 ---
 
@@ -389,6 +390,24 @@ fastboot, ce qui corrige le problème de l'écran cassé.
 `a71.config` avec le DTS mainline A71 produisent `u-boot.bin` (U-Boot + DTB
 A71 ajouté). `scripts/build-uboot.sh` assemble le `boot.img` candidat avec
 `artifacts/android.dtb` dans l'en-tête. Voir [`UBOOT-PORT.md`](UBOOT-PORT.md).
+
+## D-020 — DTB U-Boot vs DTB uniLoader
+
+**Confiance : [V]** — extraction et compilation hors appareil, 2026-12-14.
+
+| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot mainline brut (91 896 o) | U-Boot + overlay (91 944 o) |
+|---|---|---|---|
+| mémoire | deux plages | taille 0 | deux plages |
+| SD | `no-1-8-v`, 50 MHz | absents | ajoutés |
+| USB | `peripheral` | `otg` + role-switch | `peripheral`, role-switch supprimé |
+| DSI/panneau | activé | désactivé | désactivé |
+| Wi-Fi | `okay` | `disabled` | `disabled` |
+| simplefb / reserved-memory | identiques | identiques | identiques |
+
+Le DTB uniLoader est une version **patchée fonctionnelle**, pas le mainline
+brut. Ces patches sont repris dans `uboot/dts/a71-uboot.dtsi` pour U-Boot.
+L'écran et le Wi-Fi restent désactivés côté U-Boot (headless) ; le noyau les
+réactive avec son DTB chargé depuis la SD.
 
 ---
 

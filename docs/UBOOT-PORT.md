@@ -54,6 +54,29 @@ secours, notamment pour les plages mémoire. C’est exactement le comportement
 voulu : U-Boot pilote le matériel avec le DTB mainline, tout en restant
 compatible avec `sboot`.
 
+## 3 bis. Comparaison avec le DTB d'uniLoader
+
+Le DTB embarqué dans uniLoader (`88 332` octets,
+`1a06b9e4…`) n'est **pas** le DTB mainline brut : c'est une version patchée
+fonctionnelle. Le DTB U-Boot construit depuis la source mainline fait
+`91 896` octets avant overlay, `91 944` après.
+
+| Point | uniLoader | U-Boot mainline brut | U-Boot après overlay |
+|---|---|---|---|
+| `model` / `compatible` | Samsung A71 / sm7150 | identique | identique |
+| `/memory` | deux plages `0x80000000` + `0x1_00000000` | taille `0` | deux plages |
+| SD `mmc@8804000` | `no-1-8-v`, `max-frequency=50 MHz` | absents | ajoutés |
+| USB `usb@a600000` | `dr_mode="peripheral"`, sans role-switch | `otg` + `usb-role-switch` | `peripheral`, role-switch supprimé |
+| DSI / panneau | activé (`panel@0`) | désactivé | désactivé (headless) |
+| Wi-Fi | `status="okay"` + 5 supplies | `disabled` | `disabled` (le noyau gère) |
+| simplefb | `0x9c000000`, 1080×2400 | identique | identique |
+| reserved-memory | identique | identique | identique |
+
+Les correctifs historiques sont dans `uboot/dts/a71-uboot.dtsi` et sont
+ajoutés par `scripts/build-uboot.sh`. L'écran et le Wi-Fi restent désactivés
+côté U-Boot : inutiles pour un chargeur headless, et le noyau utilisera son
+propre DTB depuis la SD.
+
 ## 4. Ce qui a été validé hors appareil
 
 - U-Boot au commit `496cb67596cf83a0c75a9ccf138c6fb4069c730f` ;
@@ -72,6 +95,7 @@ compatible avec `sboot`.
   (`91 896` octets) ajouté en fin de fichier ;
 - `boot.img` candidat assemblé avec `scripts/mkbootimg.py` :
   `kernel=U-Boot`, `ramdisk` vide, `dtb=artifacts/android.dtb`, 64 Mio ;
+- DTB U-Boot : `91 944` octets, SHA-256 `4422c5e6…` (après overlay) ;
 - en-tête relu : v2, page 4096, `kernel_size=1 643 536`,
   `dtb_size=388 050`, `cmdline=console=tty0` ;
 - le script `scripts/build-uboot.sh` rejoue ces étapes et produit
