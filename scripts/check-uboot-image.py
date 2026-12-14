@@ -270,9 +270,12 @@ def check_embedded_dtb(dtb, variant):
         if ranges and any(size for _, size in ranges):
             fail("DTB U-Boot : /memory non vide ; laisser SMEM decider "
                  "(voir docs/UBOOT-PORT.md)")
-    if any(size for _, size in ranges):
-        memory_mode = "deux plages (variante non encore verifiee)"
-    else:
+    if variant is None:
+        if any(size for _, size in ranges):
+            memory_mode = "deux plages (variante non encore verifiee)"
+        else:
+            memory_mode = "vide -> SMEM"
+    elif variant != "safe":
         memory_mode = "vide -> SMEM"
 
     usb = dtb.find("usb@a600000")
