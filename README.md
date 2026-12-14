@@ -252,6 +252,7 @@ Détails et limites : [`docs/AUDIT.md`](docs/AUDIT.md).
 - [A-TESTER](docs/A-TESTER.md) — ce qui reste à valider sur le téléphone
 - [DECOUVERTES](docs/DECOUVERTES.md) — journal des faits techniques vérifiés
 - [DISK-BOOTLOADER](docs/DISK-BOOTLOADER.md) — étude d'un chargeur de disque (expérimental)
+- [UBOOT-PORT](docs/UBOOT-PORT.md) — chargeur U-Boot pour le A71 (prototype)
 - [AUDIT](docs/AUDIT.md) — audit du dépôt et risques
 
 ## Licence

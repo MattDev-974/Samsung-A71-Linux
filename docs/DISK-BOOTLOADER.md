@@ -58,10 +58,14 @@ Vérifications faites :
 - `CONFIG_KEXEC=y` et `CONFIG_KEXEC_FILE=y` sont activés dans
   `artifacts/kernel.config`, mais kexec n'a jamais été testé sur l'appareil.
 
-**Recommandation** : garder C1 comme objectif « vrai chargeur », mais accepter
-que B soit le plan de repli si l'initialisation MMC s'avère trop instable.
-Le DTS montre que C1 implique RPMh + GCC + TLMM + SDHCI, pas seulement SDHCI :
-voir [`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md), section 6.
+**Décision** : on part sur **U-Boot** comme chargeur de disque, tout en
+conservant le contrat Android/Samsung (`boot.img` v2 + DTB Android dans
+l'en-tête). U-Boot possède déjà les pilotes bare-metal sm7150 et une console
+USB/fastboot adaptée au headless. Détail et build vérifié :
+[`UBOOT-PORT.md`](UBOOT-PORT.md).
+
+L'option B (kexec) reste le plan de repli si U-Boot ne démarre pas ou si la
+lecture SD n'est pas stable.
 
 ## 3. Architecture proposée (C1)
 

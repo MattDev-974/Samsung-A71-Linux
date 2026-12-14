@@ -385,6 +385,11 @@ extraction de ses pilotes vers uniLoader), au lieu d'une réécriture complète.
 Pour un serveur headless, `qcom-phone` apporte en plus une console USB et
 fastboot, ce qui corrige le problème de l'écran cassé.
 
+**Build hors appareil validé** : `qcom_defconfig` + `qcom-phone.config` +
+`a71.config` avec le DTS mainline A71 produisent `u-boot.bin` (U-Boot + DTB
+A71 ajouté). `scripts/build-uboot.sh` assemble le `boot.img` candidat avec
+`artifacts/android.dtb` dans l'en-tête. Voir [`UBOOT-PORT.md`](UBOOT-PORT.md).
+
 ---
 
 ## Questions ouvertes
