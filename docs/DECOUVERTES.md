@@ -409,6 +409,30 @@ brut. Ces patches sont repris dans `uboot/dts/a71-uboot.dtsi` pour U-Boot.
 L'écran et le Wi-Fi restent désactivés côté U-Boot (headless) ; le noyau les
 réactive avec son DTB chargé depuis la SD.
 
+Diff sémantique complet : **709 nœuds** dans uniLoader, **706** dans le
+mainline ; les trois nœuds manquants sont
+`/soc@0/display-subsystem@ae00000/dsi@ae94000/panel@0` et ses sous-nœuds.
+
+Patchs fonctionnels identifiés et repris :
+
+- `/memory@80000000` : deux plages au lieu de taille 0 ;
+- `mmc@8804000` : `no-1-8-v`, `max-frequency=50 MHz` ;
+- `usb@a600000` : `dr_mode="peripheral"`, suppression de `usb-role-switch` ;
+- panneau/DSI/Wi-Fi : activés dans uniLoader, laissés désactivés dans U-Boot
+  car inutiles au chargeur headless.
+
+Différences non reprises (volontairement ou non critiques) :
+
+- `phy@88e8000` (QMP USB) activé dans uniLoader, désactivé dans U-Boot ;
+- `ldo16` : valeurs min/max non canoniques dans le blob uniLoader ;
+- décalages de phandles (panneau en moins), `gpio-ranges`, thermal-zones,
+  `smpa3-regulator` : bruit de reconstruction, pas des patchs fonctionnels.
+
+**Le patch source d'origine n'est pas dans le dépôt.** Si tu retrouves le
+fichier de patch ou l'arbre uniLoader modifié, il faut le comparer à
+`uboot/dts/a71-uboot.dtsi` pour récupérer d'éventuelles modifications
+invisibles dans le binaire.
+
 ---
 
 ## Questions ouvertes

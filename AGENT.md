@@ -57,6 +57,10 @@ Wi-Fi désactivés. L'overlay `uboot/dts/a71-uboot.dtsi` applique mémoire + SD 
 USB ; DSI/Wi-Fi restent désactivés (headless). DTB U-Boot final : 91 944 o,
 SHA-256 `4422c5e6…`.
 
+Le patch source d'origine (fait avec une autre IA) n'est pas dans le dépôt.
+Le diff sémantique a récupéré les correctifs critiques ; si le patch original
+est retrouvé, le comparer à `uboot/dts/a71-uboot.dtsi` avant de continuer.
+
 ## 3. Fichiers importants
 
 ```text
