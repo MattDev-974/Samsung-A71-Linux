@@ -53,6 +53,7 @@ Règles :
 | D-016 | Kexec / chargeur « BIOS » : ce qui est activé | [V] [N] |
 | D-017 | Adresses et absence de stockage dans uniLoader | [V] |
 | D-018 | Données DTS de la carte SD (SDHC2, GCC, RPMh, GPIO) | [V] |
+| D-019 | U-Boot a des pilotes bare-metal sm7150 (MMC, GCC, pinctrl, RPMh) | [V] |
 
 ---
 
@@ -358,6 +359,31 @@ d'uniLoader, c'est du code nouveau. Voir
 
 **Conséquence** : un chargeur bare-metal doit gérer RPMh + GCC + TLMM + SDHCI,
 pas seulement SDHCI. Détail et risques : [`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md).
+
+## D-019 — U-Boot a des pilotes bare-metal sm7150
+
+**Confiance : [V]** — source U-Boot `master`, consultée le 2026-12-14.
+
+Fichiers présents :
+
+| Fichier U-Boot | Rôle |
+|---|---|
+| `drivers/mmc/msm_sdhci.c` | SDHCI Qualcomm, variante **v5** |
+| `drivers/clk/qcom/clock-sm7150.c` | horloges GCC, dont `GCC_SDCC2_AHB/APPS_CLK` |
+| `drivers/pinctrl/qcom/pinctrl-sm7150.c` | pinctrl TLMM, dont `sdc2_clk/cmd/data` |
+| `drivers/power/regulator/qcom-rpmh-regulator.c` | régulateurs RPMh, dont **PM6150L LDO6/LDO9** |
+| `drivers/soc/qcom/rpmh-rsc.c`, `rpmh.c` | transport RPMh |
+| `fs/fat/` | FAT16/FAT32 |
+| `board/qualcomm/qcom-phone.config` | console USB ACM, fastboot, UMS, bootmenu |
+
+Il n'y a **pas** de DTS/board A71 dans U-Boot, mais le support SoC sm7150
+existe. C'est une bien meilleure base que les pilotes Linux pour un chargeur
+bare-metal.
+
+**Conséquence** : l'option C peut être un **portage U-Boot** (ou une
+extraction de ses pilotes vers uniLoader), au lieu d'une réécriture complète.
+Pour un serveur headless, `qcom-phone` apporte en plus une console USB et
+fastboot, ce qui corrige le problème de l'écran cassé.
 
 ---
 

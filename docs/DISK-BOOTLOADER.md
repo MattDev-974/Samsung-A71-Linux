@@ -44,14 +44,17 @@ de disque. L'option C demande donc du code nouveau.
 | Option | Principe | Effort | Risque |
 |---|---|---|---|
 | **C1. Étendre uniLoader** | ajouter MMC/SDHCI + partition + FAT32 + chargement | élevé | élevé |
-| **C2. lk2nd / U-Boot** | réutiliser un second étage existant | variable | support A71 non prouvé |
+| **C2. lk2nd / U-Boot** | réutiliser un second étage existant | variable | lk2nd : pas de sm7150 ; U-Boot : pilotes sm7150 présents, **pas de board A71** |
 | **B. Premier étage Linux + kexec** | noyau stable dans `BOOT`, `kexec` du noyau SD | moyen | kexec non testé sur SM7150 |
 
 Vérifications faites :
 
 - `lk2nd` (commit `14de0e3`) n'a **aucune cible sm7150/Samsung A71** dans
   `target/` ; ce n'est pas une solution immédiate.
-- U-Boot mainline n'a pas de cible A71 documentée dans ce dépôt ; **[N]**.
+- U-Boot mainline possède déjà les pilotes bare-metal sm7150 :
+  `msm_sdhci.c` (v5), `clock-sm7150.c`, `pinctrl-sm7150.c`,
+  `qcom-rpmh-regulator.c` (PM6150L), `rpmh-rsc.c`, FAT. Il **n'a pas** de
+  board/DTS A71 : un portage board reste nécessaire. Voir D-019.
 - `CONFIG_KEXEC=y` et `CONFIG_KEXEC_FILE=y` sont activés dans
   `artifacts/kernel.config`, mais kexec n'a jamais été testé sur l'appareil.
 
@@ -178,7 +181,24 @@ packer, refus d'un payload/en-tête corrompu). Les deux sont appelés par
 Ce code ne remplace pas encore un chargeur : il lit le format, mais aucun
 pilote MMC n'est branché et aucune image n'est flashable.
 
-## 5 bis. Build uniLoader vérifié
+## 5 bis. Référence U-Boot
+
+U-Boot est la meilleure source pour la couche disque : ses pilotes sont déjà
+écrits pour un environnement bare-metal, contrairement aux pilotes Linux qui
+dépendent des frameworks clk/regulator/pinctrl/IRQ/DMA.
+
+Deux stratégies :
+
+1. **Extraire/porter** `msm_sdhci`, `clock-sm7150`, `pinctrl-sm7150`,
+   `qcom-rpmh-regulator`, `rpmh-rsc` et `fs/fat` dans uniLoader, en gardant
+   l'empaquetage Android déjà validé ;
+2. **Porter U-Boot** comme chargeur (`qcom-phone`) avec un board A71, ce qui
+   apporte en plus la console USB ACM, fastboot, UMS et le bootmenu.
+
+La stratégie 1 est plus proche de l'existant ; la stratégie 2 est meilleure
+pour un serveur headless mais demande un portage board complet.
+
+## 5 ter. Build uniLoader vérifié
 
 La chaîne de compilation a été validée hors appareil :
 
