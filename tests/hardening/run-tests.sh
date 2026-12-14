@@ -137,6 +137,12 @@ check "blob .mdt refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blo
 printf '\nFormat de boot A71BOOT (prototype M0)\n'
 "$ROOT/tests/disk-bootloader/run-tests.sh" >/dev/null 2>&1
 check "packer A71BOOT et verification" 0 "$?"
+if command -v make >/dev/null 2>&1 && command -v cc >/dev/null 2>&1; then
+    make -C "$ROOT/bootloader/host" clean test >/dev/null 2>&1
+    check "lecteur A71BOOT en C (SHA-256, bornes)" 0 "$?"
+else
+    printf '  (ignore) make/cc absents\n'
+fi
 
 printf '\n---------------------------------------------\n'
 printf 'Resultat garde-fous : %d reussite(s), %d echec(s)\n' "$PASS" "$FAIL"

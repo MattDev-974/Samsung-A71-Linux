@@ -156,13 +156,21 @@ Le format brut et l'outil hôte sont implémentés :
 ./scripts/a71boot-pack.py --list /tmp/a71boot.img
 ```
 
-Tests : `tests/disk-bootloader/run-tests.sh` (6 tests : déterminisme,
-alignement, vérification SHA-256, corruption payload/en-tête, doublons,
-noms invalides, symlinks). Ils sont aussi exécutés par
+Le **lecteur C** du même format est aussi implémenté :
+
+- `bootloader/common/a71boot.c` : en-tête, table d'entrées, bornes, noms,
+  doublons, callback de lecture `read(offset, buf, len)` ;
+- `bootloader/common/sha256.c` : SHA-256 sans libc ni allocation ;
+- `bootloader/host/` : testeur hôte (`--selftest`, `--verify`) et tests de
+  bout en bout avec le packer Python.
+
+Tests : `tests/disk-bootloader/run-tests.sh` (6 tests) et
+`bootloader/host/run-tests.sh` (SHA-256, lecture d'une image produite par le
+packer, refus d'un payload/en-tête corrompu). Les deux sont appelés par
 `tests/hardening/run-tests.sh`, donc par la CI.
 
-Ce packer ne remplace pas encore un chargeur : il produit le contenu d'une
-partition de boot, pas une image flashable.
+Ce code ne remplace pas encore un chargeur : il lit le format, mais aucun
+pilote MMC n'est branché et aucune image n'est flashable.
 
 ## 6. Jalons
 
