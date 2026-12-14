@@ -27,3 +27,19 @@ PIT 0aec58fc7b6caf742ed952852e1d0c00bc2e751a18aa89a8eaafb6b42dc5e151
 ```
 
 Aucun flash n’a été exécuté en I2.
+
+## Image U-Boot candidate (`feature/disk-bootloader`)
+
+Le candidat U-Boot utilise la même cible (`--BOOT`) mais a sa propre
+procédure, car le premier contact doit se faire sans écran et avec une
+sauce de logs USB :
+
+- procédure détaillée : [`UBOOT-FIRST-FLASH.md`](UBOOT-FIRST-FLASH.md) ;
+- image recommandée : variante `debug` ;
+- validation obligatoire avant flash :
+  `python3 scripts/check-uboot-image.py --image IMG --variant debug` ;
+- logs après démarrage : `fastboot oem console` puis `scripts/uboot-diag.sh` ;
+- rollback : la sauvegarde de `BOOT` réalisée avant le flash, sinon
+  `dist/boot.img` (`04dfd202…`).
+
+Ne pas flasher le candidat U-Boot sans sauvegarde de la partition `BOOT`.

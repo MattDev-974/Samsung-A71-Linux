@@ -55,6 +55,10 @@ Règles :
 | D-018 | Données DTS de la carte SD (SDHC2, GCC, RPMh, GPIO) | [V] |
 | D-019 | U-Boot a des pilotes bare-metal sm7150 (MMC, GCC, pinctrl, RPMh) | [V] |
 | D-020 | DTB U-Boot vs DTB uniLoader : patches nécessaires | [V] |
+| D-021 | Mémoire U-Boot : SMEM, pas le DTB Android | [V] |
+| D-022 | Logs headless : fastboot `oem console`, pas `oem log` | [V] |
+| D-023 | USB U-Boot : retirer le PHY USB3/DP sm7150 non supporté | [V] |
+| D-024 | Buffer fastboot : adresse Kconfig hors RAM, utiliser LMB | [V] |
 
 ---
 
@@ -395,22 +399,23 @@ A71 ajouté). `scripts/build-uboot.sh` assemble le `boot.img` candidat avec
 
 **Confiance : [V]** — extraction et compilation hors appareil, 2026-12-14.
 
-| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot base (91 896 o) | U-Boot debug (91 880 o) | U-Boot safe (91 944 o) |
+| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot base (91 896 o) | U-Boot debug (91 848 o) | U-Boot safe (91 896 o) |
 |---|---|---|---|---|
-| mémoire | deux plages | taille 0 | taille 0 | deux plages |
+| mémoire | deux plages | taille 0 (SMEM) | taille 0 (SMEM) | taille 0 (SMEM) |
 | SD | `no-1-8-v`, 50 MHz | mainline | mainline | ajoutés |
 | USB | `peripheral` | `otg` + role-switch | `peripheral` | `peripheral` |
 | DSI/panneau | activé | désactivé | désactivé | désactivé |
 | Wi-Fi | `okay` | `disabled` | `disabled` | `disabled` |
 | simplefb / reserved-memory | identiques | identiques | identiques | identiques |
 
-Variantes : `base` (référence), `debug` (minimum console USB),
-`safe` (mémoire + SD + USB, recommandé premier boot).
+Variantes : `base` (référence), `debug` (USB seul, premier contact),
+`safe` (USB + SD). La mémoire n'est codée dans aucune variante (D-021).
 
 Le DTB uniLoader est une version **patchée fonctionnelle**, pas le mainline
-brut. Ces patches sont repris dans `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` pour U-Boot.
-L'écran et le Wi-Fi restent désactivés côté U-Boot (headless) ; le noyau les
-réactive avec son DTB chargé depuis la SD.
+brut. Ces patches sont repris dans `uboot/dts/a71-uboot-debug.dtsi` et
+`uboot/dts/a71-uboot-safe.dtsi` pour U-Boot. L'écran et le Wi-Fi restent
+désactivés côté U-Boot (headless) ; le noyau les réactive avec son DTB chargé
+depuis la SD.
 
 Diff sémantique complet : **709 nœuds** dans uniLoader, **706** dans le
 mainline ; les trois nœuds manquants sont
@@ -418,11 +423,15 @@ mainline ; les trois nœuds manquants sont
 
 Patchs fonctionnels identifiés et repris :
 
-- `/memory@80000000` : deux plages au lieu de taille 0 ;
-- `mmc@8804000` : `no-1-8-v`, `max-frequency=50 MHz` ;
-- `usb@a600000` : `dr_mode="peripheral"`, suppression de `usb-role-switch` ;
+- `mmc@8804000` : `no-1-8-v`, `max-frequency=50 MHz` (variante `safe`) ;
+- `usb@a600000` : `dr_mode="peripheral"`, suppression de `usb-role-switch`
+  (variantes `debug` et `safe`) ;
 - panneau/DSI/Wi-Fi : activés dans uniLoader, laissés désactivés dans U-Boot
   car inutiles au chargeur headless.
+
+Le patch mémoire en deux plages d'uniLoader **n'est pas repris** : uniLoader
+est un noyau Linux et a besoin d'un `/memory` correct, alors que U-Boot lit
+SMEM quand ce nœud est vide (D-021).
 
 Différences non reprises (volontairement ou non critiques) :
 
@@ -435,6 +444,131 @@ Différences non reprises (volontairement ou non critiques) :
 fichier de patch ou l'arbre uniLoader modifié, il faut le comparer à
 `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` pour récupérer d'éventuelles modifications
 invisibles dans le binaire.
+
+## D-021 — Mémoire U-Boot : SMEM, pas le DTB Android
+
+**Confiance : [V]** — lecture du code U-Boot épinglé et du DTB Android,
+2026-12-14. Comportement runtime non testé sur l'appareil.
+
+Chaîne réelle dans `arch/arm/mach-snapdragon/` :
+
+1. `board_fdt_blob_setup()` (`board.c`) garde le DTB **interne** dès qu'il est
+   valide ; le DTB fourni par `sboot` n'est utilisé que si l'interne est
+   invalide.
+2. `qcom_parse_memory()` (`dram.c`) :
+   - DTB interne avec `/memory` vide → bascule sur **SMEM**
+     (`SMEM_USABLE_RAM_PARTITION_TABLE`) ;
+   - DTB **externe** avec `/memory` vide → aucun repli SMEM, la mémoire reste
+     vide et U-Boot plante plus loin.
+3. Le DTB Android de `artifacts/android.dtb` a un `/memory` de 16 octets tous
+   nuls : il ne peut donc **pas** servir de source mémoire.
+
+Conséquence : la variante `safe` ne code plus la mémoire en dur. L'ancienne
+plage `0x80000000 + 0x1_00000000` supposait 8 Gio ; sur un SM-A715F 6 Gio,
+U-Boot se relocalisait au-delà de la RAM physique. Les trois variantes ont
+maintenant `/memory` vide et utilisent SMEM.
+
+À vérifier sur appareil : `bdinfo` / `bdinfo mem` doit annoncer la bonne
+taille, et `fdt print /memory` doit rester vide. Voir
+[`UBOOT-FIRST-FLASH.md`](UBOOT-FIRST-FLASH.md).
+
+## D-022 — Logs headless : fastboot `oem console`, pas `oem log`
+
+**Confiance : [V]** — lecture de `drivers/fastboot/fb_command.c` et de
+`board/qualcomm/qcom-phone.env`, 2026-12-14. Non testé sur appareil.
+
+- `CONFIG_FASTBOOT_CMD_OEM_CONSOLE` est activé ; la commande réelle est
+  `fastboot oem console`. Elle vide `CONFIG_CONSOLE_RECORD` ligne par ligne.
+  Le code interne "MORE" (`FASTBOOT_MULTIRESPONSE_START`) est remplacé par des
+  réponses `INFO` avant l'envoi : le client fastboot standard n'a pas besoin
+  de le connaître.
+- Il n'y a **pas** de `oem log` : `CONFIG_FASTBOOT_OEM_BOARD` est désactivé et
+  aucune fonction `fastboot_oem_board()` n'existe pour ce board dans U-Boot.
+  La doc U-Boot `phones.rst` mentionne `oem log`, mais ce n'est pas implémenté
+  ici.
+- L'environnement `qcom-phone` par défaut ne met pas `usbacm` dans
+  `stdin`/`stdout` : il faut choisir « Enable serial console gadget » dans le
+  menu. Écran cassé + navigation à l'aveugle = pas exploitable.
+- `preboot=scsi scan` sonde UFS/SCSI avant tout : inutile et risqué pour un
+  premier contact.
+
+D'où `uboot/env/a71-fastboot.env` (variantes `debug` et `safe`) :
+
+- `preboot=`, pas de scan de stockage ;
+- `bootcmd=run fastboot` : l'appareil expose fastboot au démarrage ;
+- `fastboot oem run:"<cmd>"` (deux-points obligatoires : U-Boot découpe le
+  nom de commande sur `:`) permet `bdinfo`, `mmc list`, `regulator list`,
+  `fdt print`, etc. sans shell ; la sortie se lit avec `oem console` ;
+- deux entrées `button_cmd` : Volume Down (PMIC `resin`) et Volume Up (GPIO),
+  car un seul des deux pilotes peut se lier.
+
+`scripts/uboot-diag.sh` automatise cette collecte en lecture seule.
+
+## D-023 — USB U-Boot : retirer le PHY USB3/DP sm7150 non supporté
+
+**Confiance : [V]** — lecture de `drivers/phy/qcom/` et du DTS mainline,
+2026-12-14. Non testé sur appareil.
+
+Le DTS mainline A71 déclare pour `usb@a600000` :
+
+```dts
+phys = <&usb_1_hsphy>, <&usb_1_qmpphy QMP_USB43DP_USB3_PHY>;
+phy-names = "usb2-phy", "usb3-phy";
+```
+
+Or `usb_1_qmpphy` (`qcom,sm7150-qmp-usb3-dp-phy`) est `status = "disabled"`
+et U-Boot ne connaît que `qcom,sc7280-qmp-usb3-dp-phy` et
+`qcom,sdm845-qmp-usb3-dp-phy` : aucun driver ne se lie.
+
+`dwc3_setup_phy()` appelle `generic_phy_get_bulk()`, qui échoue si **un seul**
+PHY listé ne se lie pas ; l'échec remonte et le contrôleur DWC3 n'est pas
+initialisé. Conséquence : pas de fastboot USB du tout.
+
+Correctif dans `uboot/dts/a71-uboot-debug.dtsi` (donc aussi `safe`) :
+
+```dts
+&usb_1_dwc3 {
+	dr_mode = "peripheral";
+	/delete-property/ usb-role-switch;
+	phys = <&usb_1_hsphy>;
+	phy-names = "usb2-phy";
+};
+```
+
+Le mode `maximum-speed = "high-speed"` du DTS est conservé : USB 2.0 suffit
+pour fastboot. Le PHY QUSB2 (`qcom,qusb2-v2-phy`) a bien un driver U-Boot.
+Le validateur vérifie désormais `phys` (un seul élément) et `phy-names`.
+
+## D-024 — Buffer fastboot : adresse Kconfig hors RAM, utiliser LMB
+
+**Confiance : [V]** — lecture de `qcom-phone.config`, `board.c` et du DTS,
+2026-12-14. Non testé sur appareil.
+
+`qcom-phone.config` fixe :
+
+```text
+CONFIG_FASTBOOT_BUF_ADDR=0x1A000000
+CONFIG_FASTBOOT_BUF_SIZE=0x7000000
+```
+
+Or la RAM de l'A71 commence à `0x80000000` : `0x1A000000` n'est pas une
+adresse RAM valide. Le commentaire de `board/qualcomm/qcom-phone.env` le
+dit : « Fastboot is keen to use the address from kconfig, but we allocate
+its buffer at runtime. »
+
+`board_late_init()` (`arch/arm/mach-snapdragon/board.c`) alloue le buffer
+avec LMB et publie son adresse dans `fastboot_addr_r`. Il faut donc lancer :
+
+```text
+fastboot -l $fastboot_addr_r usb 0
+```
+
+c'est-à-dire `run fastboot`, et **pas** `fastboot usb 0` nu. L'environnement
+`uboot/env/a71-fastboot.env` utilise `bootcmd=run fastboot`.
+
+À vérifier sur appareil : `printenv fastboot_addr_r` doit être dans une
+plage RAM (`0x8…` ou plus), et `fastboot getvar max-download-size` doit
+répondre `0x7000000`.
 
 ---
 

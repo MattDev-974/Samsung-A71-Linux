@@ -3,10 +3,18 @@
  *
  * Le DTB mainline a dr_mode="otg" + usb-role-switch. U-Boot n'a pas de
  * driver de role-switch sur ce chemin ; on force le mode peripheral pour
- * que le gadget ACM/RNDIS (console USB) puisse fonctionner.
+ * que le gadget fastboot puisse fonctionner (logs via `fastboot oem
+ * console`).
+ *
+ * On retire aussi le PHY USB3/DP de la liste "phys" : U-Boot n'a pas de
+ * driver pour "qcom,sm7150-qmp-usb3-dp-phy" et dwc3_setup_phy() échoue si
+ * un PHY listé ne se lie pas. Le mode high-speed (USB 2.0) suffit pour
+ * fastboot ; le PHY QUSB2 reste présent.
  */
 
 &usb_1_dwc3 {
 	dr_mode = "peripheral";
 	/delete-property/ usb-role-switch;
+	phys = <&usb_1_hsphy>;
+	phy-names = "usb2-phy";
 };

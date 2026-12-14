@@ -10,8 +10,12 @@
 #
 # Variantes (A71_UBOOT_VARIANT) :
 #   base  : DTB mainline brut, aucun patch (référence)
-#   debug : USB peripheral seulement (console USB minimale)
-#   safe  : mémoire + SD + USB (recommandé pour le premier test)
+#   debug : USB peripheral seulement ; contact initial recommandé
+#   safe  : USB + carte SD (no-1-8-v, 50 MHz)
+#
+# La mémoire n'est jamais codée en dur : U-Boot la lit dans SMEM quand le
+# /memory du DTB interne est vide. debug et safe démarrent en fastboot USB
+# (uboot/env/a71-fastboot.env) pour récupérer les logs sans écran.
 #
 # Sortie par défaut : out/uboot/$VARIANT/boot-uboot-$VARIANT-UNTESTED.img
 # Prérequis hôte : git make gzip curl python3 bison flex xxd truncate
@@ -28,7 +32,7 @@ LINUX_COMMIT=$(manifest_get "$MANIFEST" kernel.commit) || die "manifeste : kerne
 is_todo_value "$LINUX_COMMIT" && die "manifeste : kernel.commit non résolue"
 
 CROSS_COMPILE=${CROSS_COMPILE:-$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux-gnu-}
-VARIANT=${A71_UBOOT_VARIANT:-safe}
+VARIANT=${A71_UBOOT_VARIANT:-debug}
 case "$VARIANT" in
     base | debug | safe) ;;
     *) die "A71_UBOOT_VARIANT invalide : $VARIANT (base|debug|safe)" ;;
@@ -48,6 +52,7 @@ done
     die "DTB Android absent : artifacts/android.dtb (obligatoire pour sboot)"
 
 info ">> récupération de U-Boot $UBOOT_COMMIT"
+
 if [ ! -d "$SRC/.git" ]; then
     mkdir -p "$SRC"
     git -C "$SRC" init -q
@@ -70,7 +75,7 @@ done
 grep -q 'samsung,a715f' "$DTS_DIR/sm7150-samsung-a715f.dts" ||
     die "DTS A71 inattendu : compatible samsung,a715f absent"
 # Correctifs selon la variante. Le DTB mainline seul est la référence
-# « base » ; « debug » ajoute la console USB ; « safe » ajoute mémoire + SD.
+# « base » ; « debug » ajoute la console USB ; « safe » ajoute la carte SD.
 case "$VARIANT" in
     base) : ;;
     debug) cat "$ROOT/uboot/dts/a71-uboot-debug.dtsi" >>"$DTS_DIR/sm7150-samsung-a715f.dts" ;;
@@ -81,6 +86,15 @@ case "$VARIANT" in
 esac
 cp "$DTS_DIR/sm7150-samsung-a715f.dts" "$SRC/dts/upstream/src/arm64/qcom/sm7150-samsung-a715f.dts"
 cp "$ROOT/uboot/configs/a71.config" "$SRC/configs/a71.config"
+
+# Environnement par défaut : le contact initial passe par fastboot USB pour
+# que "fastboot oem console" puisse remonter les logs malgré l'écran cassé.
+# base garde l'environnement qcom-phone d'origine (référence).
+if [ "$VARIANT" != "base" ]; then
+    cp "$ROOT/uboot/env/a71-fastboot.env" "$SRC/board/qualcomm/a71-fastboot.env"
+    printf 'CONFIG_ENV_DEFAULT_ENV_TEXT_FILE="board/qualcomm/a71-fastboot.env"\n' \
+        >>"$SRC/configs/a71.config"
+fi
 
 info ">> configuration U-Boot (qcom_defconfig + qcom-phone + a71)"
 rm -rf "$BUILD"
@@ -117,7 +131,16 @@ python3 "$ROOT/scripts/android_boot.py" --input "$IMG" --output "$OUTDIR/analysi
 grep -E '^(header_version|page_size|kernel_size|ramdisk_size|dtb_size|cmdline)=' \
     "$OUTDIR/analysis/stock-boot-analysis.txt" >"$OUTDIR/header.txt"
 
+python3 "$ROOT/scripts/check-uboot-image.py" --image "$IMG" --variant "$VARIANT" \
+    >"$OUTDIR/check.txt" || die "image non conforme : voir $OUTDIR/check.txt"
+cat "$OUTDIR/check.txt"
+
 sha256sum "$IMG" "$BUILD/u-boot.bin" >"$OUTDIR/SHA256SUMS"
+if [ "$VARIANT" = "base" ]; then
+    ENV_DESC="qcom-phone (référence)"
+else
+    ENV_DESC="fastboot USB au démarrage"
+fi
 cat >"$OUTDIR/UNTESTED.txt" <<EOF
 UNTESTED / NOT_FLASHABLE
 Image candidate U-Boot pour Galaxy A71.
@@ -127,7 +150,10 @@ U-Boot ${UBOOT_COMMIT}
 Kernel Linux ${LINUX_COMMIT}
 DTB Android : artifacts/android.dtb (en-tête, obligatoire pour sboot)
 DTB U-Boot  : sm7150-samsung-a715f.dtb (ajouté à u-boot.bin)
+Mémoire     : SMEM (aucune taille codée en dur)
+Environnement : ${ENV_DESC}
 Rollback    : garder dist/boot.img ou un boot.img Android d'origine.
+Procédure   : docs/UBOOT-FIRST-FLASH.md
 EOF
 
 info "variante : $VARIANT"

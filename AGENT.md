@@ -26,9 +26,14 @@ au headless.
 | Lecteur C A71BOOT + SHA-256 | fait, testé sur hôte |
 | Données DTS carte SD | extraites et documentées |
 | U-Boot sm7150 : build | **OK hors appareil** |
-| `boot.img` U-Boot candidat | **assemblé, non flashé** |
-| Overlay DTB A71 (mémoire/SD/USB) | **appliqué et vérifié** |
-| Board port A71 complet | **pas fait** |
+| `boot.img` U-Boot candidat | **assemblé, validé, non flashé** |
+| Overlay DTB A71 (USB, SD) | **appliqué et vérifié** |
+| Mémoire U-Boot | **lue dans SMEM** (aucune taille codée) |
+| Environnement headless (fastboot au boot) | **ajouté** |
+| Validateur d'image avant flash | **ajouté, testé** |
+| Outil de diagnostic fastboot | **ajouté** |
+| Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
+| Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |
 
@@ -43,10 +48,13 @@ au headless.
 
 ### Deux DTB
 
-- **Android/Lineage** : dans l'en-tête `boot.img`, pour `sboot`.
+- **Android/Lineage** : dans l'en-tête `boot.img`, pour `sboot` uniquement.
 - **Mainline A71** : ajouté à `u-boot.bin`, utilisé par U-Boot.
-  `board_fdt_blob_setup()` préfère le DTB interne ; l'Android sert de secours
-  mémoire.
+  `board_fdt_blob_setup()` préfère le DTB interne ; le DTB Android n'est lu
+  que si l'interne est invalide.
+- **Mémoire** : `/memory` vide dans le DTB interne → U-Boot lit SMEM
+  (`dram.c`). Le DTB Android a aussi un `/memory` vide : il ne peut pas servir
+  de source mémoire (D-021). Ne jamais coder 6/8 Gio en dur.
 
 ### Comparaison DTB (D-020)
 
@@ -54,10 +62,12 @@ Le DTB d'uniLoader (88 332 o, `1a06b9e4…`) est une version **patchée** :
 mémoire en deux plages, SD `no-1-8-v`/50 MHz, USB `peripheral`, DSI/Wi-Fi
 actifs. U-Boot est construit en trois variantes :
 
-- `base` : DTB mainline brut (91 896 o), mémoire 0, USB `otg`, SD mainline ;
-- `debug` : USB `peripheral` seulement (91 880 o), **minimum pour la console
-  USB** ;
-- `safe` : mémoire + SD + USB (91 944 o), **recommandé pour le premier test**.
+- `base` : DTB mainline brut (91 896 o), mémoire 0 (SMEM), USB `otg`, SD
+  mainline ; environnement qcom-phone d'origine (référence) ;
+- `debug` : USB `peripheral` seulement (91 848 o) ; fastboot USB au boot ;
+  **premier contact recommandé** ;
+- `safe` : USB + SD `no-1-8-v`/50 MHz (91 896 o) ; memory 0 (SMEM) ; fastboot
+  USB au boot ; pour la lecture SD, après validation USB.
 
 L'overlay est dans `uboot/dts/a71-uboot-debug.dtsi` et
 `uboot/dts/a71-uboot-safe.dtsi`. DSI/Wi-Fi restent désactivés (headless).
@@ -72,19 +82,24 @@ est retrouvé, le comparer à `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-
 docs/DISK-BOOTLOADER.md        étude option C
 docs/DISK-BOOTLOADER-HW.md     données DTS carte SD
 docs/UBOOT-PORT.md             architecture U-Boot + contrat Android
-docs/DECOUVERTES.md            journal D-001…D-020
+docs/DECOUVERTES.md            journal D-001…D-024
+docs/UBOOT-FIRST-FLASH.md     premier flash, interprétation, rollback
 docs/A-TESTER.md               procédures appareil (T1…T12)
 
 scripts/build-uboot.sh         build U-Boot + boot.img candidat
+scripts/check-uboot-image.py   validateur image avant flash
+scripts/uboot-diag.sh          logs fastboot + diagnostics lecture seule
 uboot/configs/a71.config       fragment de config
+uboot/env/a71-fastboot.env     env headless (fastboot au boot)
 uboot/dts/a71-uboot-debug.dtsi console USB minimale
-uboot/dts/a71-uboot-safe.dtsi  mémoire + SD + USB
+uboot/dts/a71-uboot-safe.dtsi  USB + carte SD
 scripts/collect-sd-hardware.sh collecte lecture seule sur téléphone
 
 bootloader/common/             lecteur A71BOOT + SHA-256 bare-metal
 bootloader/host/               testeur hôte
 scripts/a71boot-pack.py        packer du format A71BOOT
 tests/disk-bootloader/         tests packer
+tests/uboot/                   tests du validateur d'image
 ```
 
 ## 4. Commandes utiles
@@ -95,7 +110,7 @@ bash tests/installer/run-tests.sh
 bash tests/hardening/run-tests.sh
 shellcheck -x scripts/*.sh install.sh build.sh
 
-# build U-Boot + boot.img candidat (safe par défaut)
+# build U-Boot + boot.img candidat (debug par défaut)
 CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh
 
 # variantes
@@ -103,13 +118,22 @@ A71_UBOOT_VARIANT=base  CROSS_COMPILE=… ./scripts/build-uboot.sh
 A71_UBOOT_VARIANT=debug CROSS_COMPILE=… ./scripts/build-uboot.sh
 A71_UBOOT_VARIANT=safe  CROSS_COMPILE=… ./scripts/build-uboot.sh
 
+# validation avant flash
+python3 scripts/check-uboot-image.py \
+    --image out/uboot/debug/boot-uboot-debug-UNTESTED.img --variant debug
+
+# diagnostics une fois l'appareil en fastboot U-Boot
+./scripts/uboot-diag.sh
+
 # sorties
 out/uboot/<variante>/boot-uboot-<variante>-UNTESTED.img
 out/uboot/<variante>/SHA256SUMS
 out/uboot/<variante>/UNTESTED.txt
-out/uboot/<variante>/analysis/stock-boot-analysis.txt
+out/uboot/<variante>/check.txt
+out/uboot/<variante>/header.txt
 
-# tests du lecteur C
+# tests
+bash tests/uboot/run-tests.sh
 make -C bootloader/host test
 ```
 
@@ -126,6 +150,10 @@ désactivés (`uboot/configs/a71.config`) pour éviter `gnutls`.
 - résultat : `u-boot.bin` ≈ 1,64 Mio, DTB A71 ≈ 91,9 Kio ;
 - `boot.img` candidat : 64 Mio, header v2, kernel U-Boot, DTB Android,
   ramdisk vide ;
+- variantes `base` / `debug` / `safe` reconstruites et validées par
+  `check-uboot-image.py` ;
+- `debug` et `safe` embarquent `uboot/env/a71-fastboot.env` :
+  `preboot` vide, `bootcmd=run fastboot`, deux boutons de menu ;
 - **aucun test appareil**.
 
 Le hash du `boot.img` dépend de la date de compilation U-Boot et de la
@@ -133,25 +161,45 @@ toolchain. Il est recalculé à chaque build.
 
 ## 6. Étapes à venir
 
-### Étape 1 — Board port A71 (hors appareil)
+### Étape 1 — Board port A71 (hors appareil) — fait au maximum
 
-- [ ] DTS U-Boot : vérifier `simplefb` / `cont_splash`, réservations mémoire ;
-- [ ] vérifier USB DWC3 + PHY + gadget ACM ;
-- [ ] vérifier boutons/volume et PMIC ;
-- [ ] vérifier que `qcom-phone` ne dépend pas d’un driver absent ;
-- [ ] réduire les drivers au strict nécessaire pour le premier boot ;
-- [ ] produire une image avec `CONFIG_PANIC_HANG` et `CONFIG_CONSOLE_RECORD`.
+- [x] DTS U-Boot : `simplefb` en `0x9c000000`, réservations mémoire présentes ;
+- [x] USB DWC3 + QUSB2 PHY + gadget fastboot : `CONFIG_*`, clocks et gates
+  sm7150 vérifiés ; PHY USB3/DP retiré car sans driver U-Boot (D-023) ;
+- [x] boutons : Volume Down (PMIC `resin`) et Volume Up (GPIO), tous deux
+  ajoutés comme entrée de menu ;
+- [x] SD : SDHC2, GCC SDCC2, RPMh PM6150L LDO6/LDO9, GPIO 69 présents ;
+- [x] `CONFIG_PANIC_HANG`, `CONFIG_CONSOLE_RECORD`, `oem console`,
+  `oem run` présents ;
+- [x] mémoire : SMEM, aucune taille codée en dur ;
+- [ ] reste à confirmer sur appareil : SMEM, USB gadget, boutons, simplefb.
 
 Critère : build reproductible, binaire ARM64, en-tête `boot.img` conforme,
 aucun changement de `dist/`.
 
-### Étape 2 — Premier test appareil (quand disponible)
+### Étape 2 — Premier flash (quand disponible)
 
-- [ ] sauvegarder / garder `dist/boot.img` ;
-- [ ] flasher `boot-uboot-UNTESTED.img` sur `BOOT` ;
-- [ ] observer Download mode / écran / USB (`lsusb`, console ACM) ;
-- [ ] récupérer `fastboot oem log` si possible ;
-- [ ] en cas d'échec : reflasher `dist/boot.img` et documenter.
+Procédure complète : `docs/UBOOT-FIRST-FLASH.md`. Résumé :
+
+- [ ] sauvegarder la partition `BOOT` actuelle (root/TWRP/heimdall dump) et
+  vérifier son SHA-256 ; garder deux copies ;
+- [ ] valider `debug` avec `check-uboot-image.py --variant debug` ;
+- [ ] entrer en Download mode (Volume haut + bas + USB), `heimdall detect` ;
+- [ ] `sudo heimdall flash --BOOT out/uboot/debug/boot-uboot-debug-UNTESTED.img` ;
+- [ ] observer `lsusb` (`18d1:4ee0`), `fastboot devices`,
+  `fastboot oem console`, puis `scripts/uboot-diag.sh` ;
+- [ ] en cas d'échec : reflasher la sauvegarde `BOOT` et documenter.
+
+Critère de succès : périphérique fastboot identifié et logs U-Boot récupérés.
+Pas seulement « l'écran s'allume ».
+
+### Étape 2 bis — Après le premier contact
+
+- [ ] `bdinfo` confirme la taille de RAM (6/8 Gio) et `fdt print /memory` vide ;
+- [ ] `mmc list` voit la carte SD ;
+- [ ] valider `safe` (USB + SD) avec la même procédure ;
+- [ ] documenter les résultats dans `UBOOT-FIRST-FLASH.md` (fiche) et
+  `DECOUVERTES.md`.
 
 ### Étape 3 — Lecture SD
 
@@ -173,8 +221,14 @@ aucun changement de `dist/`.
 - **Ne pas mettre le DTB mainline dans l’en-tête `boot.img`** : `sboot` le
   refuse.
 - **Ne pas supprimer `artifacts/android.dtb`** : il est requis par `sboot`.
-- **Ne pas flasher** sans appareil de test et rollback.
+- **Ne pas flasher** sans sauvegarde de `BOOT` et procédure de rollback.
 - **Ne pas présenter** le candidat comme bootable : aucun test réel.
+- **Ne pas coder la RAM en dur** : SMEM est la source ; 6/8 Gio selon
+  l'appareil.
+- **Ne pas compter sur `fastboot oem log`** : utiliser `oem console`
+  (D-022).
+- **Le premier flash se fait avec `debug`**, pas `safe` : une seule variable
+  à la fois.
 - **Ne pas modifier `main`** ni `dist/`.
 - Le DTB U-Boot a l’écran/Wi-Fi désactivés : c’est volontaire pour le
   chargeur ; le noyau utilisera son DTB SD.
@@ -186,8 +240,10 @@ aucun changement de `dist/`.
 git branch --show-current          # doit être feature/disk-bootloader
 git status --short                # doit être propre après commit
 bash -n scripts/build-uboot.sh
-sha256sum out/uboot/boot-uboot-UNTESTED.img
-cat out/uboot/header.txt
+bash tests/uboot/run-tests.sh
+python3 scripts/check-uboot-image.py \
+    --image out/uboot/debug/boot-uboot-debug-UNTESTED.img --variant debug
+cat out/uboot/debug/header.txt
 ```
 
 ## 9. Journal
@@ -195,3 +251,6 @@ cat out/uboot/header.txt
 - 2026-12-14 : audit/DTS, packer + lecteur C, build U-Boot sm7150,
   `qcom_defconfig`+`qcom-phone`, overlay DTB, `boot.img` candidat.
   Aucun test appareil.
+- 2026-12-14 : variantes `base`/`debug`/`safe`, mémoire retirée du DTB
+  (SMEM), environnement fastboot headless, validateur d'image, outil de
+  diagnostic, procédure de premier flash + rollback. Aucun test appareil.
