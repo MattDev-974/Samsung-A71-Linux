@@ -236,6 +236,21 @@ Un test réel exige le firmware Samsung fourni localement et la procédure
 `docs/DESKTOP-LOCAL.md`. Tant que `eglChooseConfig` échoue, ne pas présenter
 le GPU comme fonctionnel.
 
+## T12 — Collecte matérielle carte SD (lecture seule)
+
+**But** : documenter les horloges, régulateurs, bus et GPIO réels avant
+d'écrire le chargeur bare-metal.
+
+```bash
+sudo ./scripts/collect-sd-hardware.sh --output /tmp/sd-hardware.txt
+```
+
+Attendu : un fichier texte contenant `mmc_host`, les cartes, `ios`, les
+horloges `sdcc`, les régulateurs `l6c`/`l9c`, le GPIO 69 et `dmesg`.
+
+Aucune écriture carte, aucun accès direct aux registres. Joindre le fichier
+au compte rendu (il ne contient ni clé ni secret).
+
 ## Format de compte rendu
 
 Pour chaque test, indiquer :

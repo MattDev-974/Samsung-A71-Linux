@@ -57,6 +57,8 @@ Vérifications faites :
 
 **Recommandation** : garder C1 comme objectif « vrai chargeur », mais accepter
 que B soit le plan de repli si l'initialisation MMC s'avère trop instable.
+Le DTS montre que C1 implique RPMh + GCC + TLMM + SDHCI, pas seulement SDHCI :
+voir [`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md), section 6.
 
 ## 3. Architecture proposée (C1)
 
@@ -98,10 +100,14 @@ on n'implémente pas ext4 dans le chargeur.
 7. En cas d'échec : entrée de secours, ou mini-initramfs embarqué, ou message
    d'erreur sur l'écran/UART — jamais un écran noir silencieux.
 
-### Contraintes matérielles à documenter avant de coder
+### Contraintes matérielles
 
-Ces informations **ne sont pas dans le dépôt** et ne doivent pas être
-inventées :
+Les valeurs extraites du DTS mainline au commit épinglé sont dans
+[`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md) : SDHC2 à `0x08804000`,
+horloges GCC SDCC2, régulateurs PM6150L LDO9/LDO6 via RPMh, card-detect
+GPIO69, pinctrl `sdc2_*`.
+
+Ce qui reste **non vérifié** et ne doit pas être inventé :
 
 - adresse de base du contrôleur SDHCI du SM7150 ;
 - horloges et régulateurs nécessaires à la carte SD ;
@@ -172,6 +178,23 @@ packer, refus d'un payload/en-tête corrompu). Les deux sont appelés par
 Ce code ne remplace pas encore un chargeur : il lit le format, mais aucun
 pilote MMC n'est branché et aucune image n'est flashable.
 
+## 5 bis. Build uniLoader vérifié
+
+La chaîne de compilation a été validée hors appareil :
+
+- source : uniLoader au commit `4c626a73…` ;
+- toolchain Bootlin `aarch64--glibc--stable-2024.05-1`, SHA-256 vérifié
+  (`b0fad860…`) ;
+- blobs de test extraits de `dist/boot.img` : `Image`, DTB Android, ramdisk ;
+- `make ARCH=aarch64 CROSS_COMPILE=… a71_defconfig && make` : **OK** ;
+- binaire produit : `41 728 504` octets, `ELF/Image ARM64` reconnu par
+  `file`.
+
+Il n'est pas bit-identique au slot kernel de `dist/boot.img`
+(`41 280 904` octets) : l'image publiée est un instantané construit dans un
+autre contexte. Cela ne bloque pas le développement, mais interdit de
+présenter le rebuild comme reproductible à l'identique.
+
 ## 6. Jalons
 
 | Jalon | Livrable | Validation |
@@ -195,6 +218,19 @@ plutôt que d'empiler du code non testable.
 - Chaque essai doit pouvoir revenir en Download mode : câble, `heimdall`,
   `boot.img` de secours.
 - Aucun test de ce document n'a été exécuté sur appareil à ce jour.
+
+## 7 bis. Collecte runtime avant le premier test
+
+Avant d'écrire le pilote, exécuter sur le Linux A71 qui fonctionne déjà :
+
+```bash
+sudo ./scripts/collect-sd-hardware.sh --output /tmp/sd-hardware.txt
+```
+
+Le script est **lecture seule** : aucun accès direct aux registres SDHCI, aucune
+écriture carte. Il collecte les hôtes MMC, le bus, les horloges `sdcc`, les
+régulateurs `l6c`/`l9c`, le GPIO 69, les IOS et les lignes dmesg. Ces valeurs
+permettront de confirmer ou corriger [`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md).
 
 ## 8. Risques
 

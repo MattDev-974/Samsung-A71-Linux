@@ -52,6 +52,7 @@ Règles :
 | D-015 | CI : ShellCheck 0.11 et permission `workflows` | [V] |
 | D-016 | Kexec / chargeur « BIOS » : ce qui est activé | [V] [N] |
 | D-017 | Adresses et absence de stockage dans uniLoader | [V] |
+| D-018 | Données DTS de la carte SD (SDHC2, GCC, RPMh, GPIO) | [V] |
 
 ---
 
@@ -337,6 +338,26 @@ configs/a71_defconfig
 **Conséquence** : l'option C (chargeur de disque) n'est pas une configuration
 d'uniLoader, c'est du code nouveau. Voir
 [`DISK-BOOTLOADER.md`](DISK-BOOTLOADER.md).
+
+## D-018 — Données DTS de la carte SD
+
+**Confiance : [V]** — DTS mainline au commit `5d80fcdb…`.
+
+| Élément | Valeur |
+|---|---|
+| Contrôleur | `sdhc_2` à `0x08804000`, `qcom,sdhci-msm-v5` |
+| Bus | 4 bits |
+| Horloges | `GCC_SDCC2_AHB_CLK`, `GCC_SDCC2_APPS_CLK`, `RPMH_CXO_CLK` |
+| GCC | base `0x00100000`, taille `0x1f0000` |
+| `vmmc` | PM6150L LDO9, 2.95–3.1 V |
+| `vqmmc` | PM6150L LDO6, 1.648–3.1 V |
+| Régulateurs | via **RPMh** (`apps_rsc` à `0x18200000`) |
+| Card-detect | TLMM GPIO 69, actif haut |
+| Pinctrl | `sdc2_clk`, `sdc2_cmd`, `sdc2_data` |
+| DLL / DDR | `0x0007642c` / `0x80040868` |
+
+**Conséquence** : un chargeur bare-metal doit gérer RPMh + GCC + TLMM + SDHCI,
+pas seulement SDHCI. Détail et risques : [`DISK-BOOTLOADER-HW.md`](DISK-BOOTLOADER-HW.md).
 
 ---
 
