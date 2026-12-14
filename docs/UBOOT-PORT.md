@@ -52,24 +52,29 @@ repasse en Download mode.
 **interne** à U-Boot. Le DTB Android fourni par `sboot` n'est utilisé que si
 le DTB interne est invalide.
 
-Quand le `/memory` du DTB interne est vide, `qcom_parse_memory()` ne bascule
-pas sur le DTB Android mais sur **SMEM**
-(`arch/arm/mach-snapdragon/dram.c`, table `SMEM_USABLE_RAM_PARTITION_TABLE`).
-C'est le cas de nos trois variantes : aucune taille de RAM n'est codée en dur
-(6 Gio ou 8 Gio selon l'appareil). Le DTB Android de l'en-tête a lui aussi un
-`/memory` vide : il ne peut pas servir de source mémoire.
+Deux stratégies mémoire cohabitent :
+
+- `safe` déclare les **deux banques du DTB uniLoader** :
+  `0x8000_0000` + 2 Gio, puis `0x1_0000_0000` + ~3,95 Gio (~5,95 Gio,
+  carte 6 Gio, haut de RAM laissé au bootloader) ;
+- `base` et `debug` laissent `/memory` vide : `qcom_parse_memory()` lit alors
+  **SMEM** (`arch/arm/mach-snapdragon/dram.c`, table
+  `SMEM_USABLE_RAM_PARTITION_TABLE`) et obtient la carte réelle.
+
+Le DTB Android de l'en-tête a lui aussi un `/memory` vide : il ne peut pas
+servir de source mémoire.
 
 ## 3 bis. Comparaison avec le DTB d'uniLoader
 
 Le DTB embarqué dans uniLoader (`88 332` octets,
 `1a06b9e4…`) n'est **pas** le DTB mainline brut : c'est une version patchée
 fonctionnelle. Le DTB U-Boot construit depuis la source mainline fait
-`91 896` octets avant overlay, puis `91 848` (debug) ou `91 896`
+`91 896` octets avant overlay, puis `91 848` (debug) ou `91 912`
 (base/safe) selon les patches.
 
 | Point | uniLoader | U-Boot base | U-Boot debug | U-Boot safe |
 |---|---|---|---|---|
-| Taille DTB | 88 332 o | 91 896 o | 91 848 o | 91 896 o |
+| Taille DTB | 88 332 o | 91 896 o | 91 848 o | 91 912 o |
 | `/memory` | deux plages | taille 0 | taille 0 | taille 0 |
 | SD `mmc@8804000` | `no-1-8-v`, 50 MHz | mainline | mainline | ajoutés |
 | USB `usb@a600000` | `peripheral` | `otg` + role-switch | `peripheral` | `peripheral` |
@@ -82,13 +87,14 @@ Trois variantes de build :
 | Variante | Contenu | Environnement | Usage |
 |---|---|---|---|
 | `base` | DTB mainline brut, aucun patch | qcom-phone d'origine | référence / comparaison |
-| `debug` | USB `peripheral` seulement | fastboot USB au boot | **premier contact** |
-| `safe` | USB + SD (`no-1-8-v`, 50 MHz) | fastboot USB au boot | après validation USB |
+| `debug` | USB `peripheral` seulement | fastboot USB au boot | **contrôle SMEM** |
+| `safe` | mémoire uniLoader (deux banques) + USB + SD (`no-1-8-v`, 50 MHz) | fastboot USB au boot | **premier contact** |
 
-La variante `debug` est le minimum pour déboguer sans écran : un seul patch
-DTB (USB), la SD aux réglages mainline, et la mémoire lue dans SMEM comme
-partout. `safe` ajoute uniquement les correctifs SD repris d'uniLoader, utiles
-quand on commencera à lire la carte.
+La variante `safe` reprend les deux banques du DTB uniLoader
+(`0x8000_0000` + `0x1_0000_0000`, ~5,95 Gio au total, carte 6 Gio) : c'est la
+carte mémoire qui a servi de référence. `debug` laisse `/memory` vide et
+laisse U-Boot lire SMEM : il sert à vérifier la carte réelle et à isoler un
+problème de mémoire si `safe` ne va pas jusqu'à l'USB.
 
 Les variantes `debug` et `safe` utilisent `uboot/env/a71-fastboot.env` :
 `preboot` vide, pas de scan UFS/SCSI, et `bootcmd=run fastboot` pour que
@@ -118,7 +124,7 @@ propre DTB depuis la SD.
 - `boot.img` candidat assemblé avec `scripts/mkbootimg.py` :
   `kernel=U-Boot`, `ramdisk` vide, `dtb=artifacts/android.dtb`, 64 Mio ;
 - variantes construites : `base`, `debug`, `safe` (DTB `91 896`, `91 848`,
-  `91 896` octets) ;
+  `91 912` octets) ;
 - en-tête relu : v2, page 4096, `dtb_size=388 050`,
   `cmdline=console=tty0` ;
 - **adresse de chargement** : l'en-tête garde `kernel_addr=0x8000`, comme
@@ -167,7 +173,8 @@ C’est le meilleur filet de sécurité connu pour un appareil à écran cassé.
 3. **Console USB/fastboot** : `fastboot oem console`, puis
    `scripts/uboot-diag.sh`.
 4. **Board port restant** : simplefb, boutons/PMIC, réservations mémoire,
-   comportement de SMEM sur 6/8 Gio.
+   et les deux stratégies mémoire (`safe` : deux banques uniLoader ;
+   `debug` : SMEM) sur 6/8 Gio.
 5. **Lecture SD** : FAT32 ou format brut, chargement du noyau, DTB mainline
    (utiliser `safe`).
 6. **Fallback** : garder la sauvegarde `BOOT` et `dist/boot.img` prêts.
@@ -182,7 +189,7 @@ C’est le meilleur filet de sécurité connu pour un appareil à écran cassé.
 ## 8. Reproduction
 
 ```bash
-# premier contact (debug par défaut)
+# premier contact (safe par défaut)
 ./scripts/build-uboot.sh
 
 # variantes explicites

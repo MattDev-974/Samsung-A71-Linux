@@ -2,26 +2,31 @@
 
 **Statut :** procédure prête, **aucun flash exécuté**, aucun test appareil.
 **Branche :** `feature/disk-bootloader` uniquement.
-**Image recommandée pour le premier contact :** variante `debug`.
+**Image recommandée pour le premier contact :** variante `safe`.
 
 Ce document décrit le premier flash du chargeur U-Boot sur la partition
 `BOOT` du Galaxy A71 (SM-A715F), écran cassé, sans accès série. L'objectif du
 premier test n'est **pas** de démarrer Linux : c'est de vérifier que `sboot`
 accepte l'image, que U-Boot s'exécute, et de récupérer des logs par USB.
 
-## 1. Pourquoi `debug` et pas `safe`
+## 1. Pourquoi `safe` et pas `debug`
 
 | Variante | DTB | Environnement | Usage |
 |---|---|---|---|
 | `base` | mainline brut | qcom-phone d'origine | témoin de référence |
-| `debug` | USB `peripheral` seulement | fastboot USB au boot | **premier contact** |
-| `safe` | USB + carte SD (`no-1-8-v`, 50 MHz) | fastboot USB au boot | après validation USB |
+| `debug` | USB seul, `/memory` vide → SMEM | fastboot USB au boot | **contrôle SMEM** |
+| `safe` | mémoire uniLoader (2 banques) + USB + SD | fastboot USB au boot | **premier contact** |
 
-`debug` ne touche qu'à l'USB : mode périphérique et retrait du PHY USB3/DP
-sm7150, que U-Boot ne sait pas piloter (D-023). La mémoire n'est codée en
-dur dans aucune variante : U-Boot la lit dans SMEM (D-021). Pour un premier
-contact qui ne lit ni carte SD ni noyau, les correctifs SD de `safe` ne
-servent à rien et ajoutent une variable.
+`safe` reprend les deux banques du DTB uniLoader
+(`0x8000_0000` + `0x1_0000_0000`, ~5,95 Gio) et les correctifs USB/SD. C'est
+la carte mémoire de référence, celle du DTB patché qui a servi au projet.
+`debug` fait le chemin inverse : `/memory` vide et lecture de la carte réelle
+dans SMEM. Il sert de contrôle si `safe` n'atteint pas l'USB.
+
+Correctifs USB communs aux deux : `dr_mode="peripheral"` et retrait du PHY
+USB3/DP sm7150, sans driver U-Boot (D-023). Le premier contact ne lit ni
+carte SD ni noyau ; les correctifs SD sont donc inertes, mais ils ne gênent
+pas le démarrage fastboot.
 
 ## 2. Ce qu'il faut avant de commencer
 
@@ -90,15 +95,15 @@ son hash. Sans cette sauvegarde, ne pas flasher.
 git switch feature/disk-bootloader
 
 # build (si pas déjà fait)
-A71_UBOOT_VARIANT=debug CROSS_COMPILE=… ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=safe CROSS_COMPILE=… ./scripts/build-uboot.sh
 
 # validation du contrat Android + DTB U-Boot
 python3 scripts/check-uboot-image.py \
-    --image out/uboot/debug/boot-uboot-debug-UNTESTED.img \
-    --variant debug
+    --image out/uboot/safe/boot-uboot-safe-UNTESTED.img \
+    --variant safe
 
 # hash et copie de secours
-sha256sum out/uboot/debug/boot-uboot-debug-UNTESTED.img
+sha256sum out/uboot/safe/boot-uboot-safe-UNTESTED.img
 ```
 
 Le validateur doit afficher `RESULTAT : CONTRAT OK`. Il vérifie notamment :
@@ -141,7 +146,7 @@ repasser en Download mode.
 ## 6. Flasher
 
 ```bash
-sudo heimdall flash --BOOT out/uboot/debug/boot-uboot-debug-UNTESTED.img
+sudo heimdall flash --BOOT out/uboot/safe/boot-uboot-safe-UNTESTED.img
 ```
 
 Attendu : progression `BOOT` puis `BOOT upload successful`. L'appareil
@@ -189,7 +194,7 @@ list`, `fdt print /memory`, `/chosen`, le contrôleur SD et le contrôleur USB.
 | `18d1:4ee0` sur `lsusb`, `fastboot devices` répond | U-Boot tourne, USB OK | lancer `uboot-diag.sh` |
 | `fastboot oem console` vide | buffer vidé ou panic avant relocalisation | `oem run:"version"` puis `oem console` |
 | `oem run:"mmc list"` sans carte SD | contrôleur SD non lié | garder `debug`, analyser les logs |
-| écran noir, aucun USB, appareil immobile | U-Boot bloqué très tôt ou USB KO | attendre 60 s, puis rollback |
+| écran noir, aucun USB, appareil immobile | U-Boot bloqué très tôt, mémoire ou USB | attendre 60 s ; reflasher `debug` (SMEM) pour isoler avant rollback |
 | `05c6:9008` | crash-dump Qualcomm | rollback |
 | retour en Download mode après flash | image refusée par `sboot` | rollback, vérifier le hash |
 | redémarrages en boucle | panic U-Boot (mais `PANIC_HANG` devrait bloquer) | rollback, comparer `debug`/`base` |
@@ -224,8 +229,8 @@ Si le Download mode ne répond plus :
 | Risque | Pourquoi | Mitigation |
 |---|---|---|
 | adresse de chargement `sboot` | déduite de l'image connue (`0x8000`), pas prouvée | U-Boot est PIE (`CONFIG_POSITION_INDEPENDENT`), donc indépendant de l'adresse |
-| SMEM | jamais exécuté sur cet appareil | `bdinfo` + `fdt print /memory` en fastboot ; `debug` ne dépend pas de la SD |
-| USB DWC3 / gadget | pilotes U-Boot non testés sur sm7150 | `debug` force `peripheral` et retire le PHY USB3 non supporté ; rollback prêt |
+| mémoire | `safe` reprend les deux banques uniLoader ; SMEM jamais exécuté sur cet appareil | `bdinfo` + `fdt print /memory` ; `debug` teste SMEM si `safe` échoue |
+| USB DWC3 / gadget | pilotes U-Boot non testés sur sm7150 | `safe`/`debug` forcent `peripheral` et retirent le PHY USB3 non supporté ; rollback prêt |
 | boutons / PMIC | `resin` et GPIO non validés | deux entrées `button_cmd`, mais le premier test n'en a pas besoin |
 | UFS | non scanné (volontaire) | inutile pour le premier contact ; fastboot ne flashe pas l'UFS |
 
@@ -250,7 +255,7 @@ sauter la sauvegarde `BOOT`.
 Date :
 Appareil : SM-A715F
 RAM annoncée (6/8 Gio) :
-Image flashée : debug / safe / base
+Image flashée : safe / debug / base
 SHA-256 image :
 Sauvegarde BOOT : fichier + hash
 Download mode détecté : oui / non

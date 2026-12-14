@@ -1,20 +1,32 @@
 /*
- * Variante « safe » : USB + carte SD, sans toucher à la mémoire.
+ * Variante « safe » : mémoire reprise d'uniLoader, USB + carte SD.
  *
- * Repris du DTB fonctionnel d'uniLoader :
- *   - carte SD : pas de 1.8 V, plafond 50 MHz.
+ * Deux banques, telles quelles dans le DTB fonctionnel d'uniLoader :
+ *   0x8000_0000 + 2 Gio   -> 0x1_0000_0000
+ *   0x1_0000_0000 + ~3,95 Gio -> 0x1_FCB0_0000
+ * Total ~5,95 Gio : c'est une carte 6 Gio, les ~55 Mio du haut étant
+ * laissées au bootloader. Sur un SM-A715F 8 Gio, 2 Gio resteraient
+ * inutilisés, ce qui est sans danger pour un chargeur.
  *
- * La mémoire n'est PAS codée en dur : U-Boot la lit dans SMEM quand le
- * /memory du DTB interne est vide (arch/arm/mach-snapdragon/dram.c). Cela
- * évite de graver une taille de RAM fausse (6 Gio vs 8 Gio selon la
- * variante du SM-A715F).
+ * La variante `debug` laisse au contraire /memory vide : U-Boot lit alors
+ * SMEM (arch/arm/mach-snapdragon/dram.c). On garde les deux stratégies :
+ *   - safe  : banques explicites, reprises du DTB uniLoader ;
+ *   - debug : carte réelle lue dans SMEM, sans valeur codée en dur.
  *
  * Le DTB Android de l'en-tête boot.img a lui aussi un /memory vide : il ne
- * peut donc pas servir de source mémoire.
+ * peut pas servir de source mémoire.
  *
  * L'écran et le Wi-Fi restent désactivés : inutiles au chargeur headless,
  * et le noyau les réactivera avec son propre DTB depuis la SD.
  */
+
+/ {
+	memory@80000000 {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000
+		       0x1 0x0 0x0 0xfcb00000>;
+	};
+};
 
 &sdhc_2 {
 	no-1-8-v;

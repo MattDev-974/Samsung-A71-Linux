@@ -55,7 +55,7 @@ Règles :
 | D-018 | Données DTS de la carte SD (SDHC2, GCC, RPMh, GPIO) | [V] |
 | D-019 | U-Boot a des pilotes bare-metal sm7150 (MMC, GCC, pinctrl, RPMh) | [V] |
 | D-020 | DTB U-Boot vs DTB uniLoader : patches nécessaires | [V] |
-| D-021 | Mémoire U-Boot : SMEM, pas le DTB Android | [V] |
+| D-021 | Mémoire U-Boot : SMEM ou banques uniLoader, pas le DTB Android | [V] |
 | D-022 | Logs headless : fastboot `oem console`, pas `oem log` | [V] |
 | D-023 | USB U-Boot : retirer le PHY USB3/DP sm7150 non supporté | [V] |
 | D-024 | Buffer fastboot : adresse Kconfig hors RAM, utiliser LMB | [V] |
@@ -399,17 +399,18 @@ A71 ajouté). `scripts/build-uboot.sh` assemble le `boot.img` candidat avec
 
 **Confiance : [V]** — extraction et compilation hors appareil, 2026-12-14.
 
-| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot base (91 896 o) | U-Boot debug (91 848 o) | U-Boot safe (91 896 o) |
+| Point | uniLoader (88 332 o, `1a06b9e4…`) | U-Boot base (91 896 o) | U-Boot debug (91 848 o) | U-Boot safe (91 912 o) |
 |---|---|---|---|---|
-| mémoire | deux plages | taille 0 (SMEM) | taille 0 (SMEM) | taille 0 (SMEM) |
+| mémoire | deux plages | taille 0 (SMEM) | taille 0 (SMEM) | deux plages uniLoader |
 | SD | `no-1-8-v`, 50 MHz | mainline | mainline | ajoutés |
 | USB | `peripheral` | `otg` + role-switch | `peripheral` | `peripheral` |
 | DSI/panneau | activé | désactivé | désactivé | désactivé |
 | Wi-Fi | `okay` | `disabled` | `disabled` | `disabled` |
 | simplefb / reserved-memory | identiques | identiques | identiques | identiques |
 
-Variantes : `base` (référence), `debug` (USB seul, premier contact),
-`safe` (USB + SD). La mémoire n'est codée dans aucune variante (D-021).
+Variantes : `base` (référence), `debug` (USB seul, contrôle SMEM),
+`safe` (mémoire uniLoader + USB + SD, premier contact). Voir D-021 pour les
+deux stratégies mémoire.
 
 Le DTB uniLoader est une version **patchée fonctionnelle**, pas le mainline
 brut. Ces patches sont repris dans `uboot/dts/a71-uboot-debug.dtsi` et
@@ -429,9 +430,9 @@ Patchs fonctionnels identifiés et repris :
 - panneau/DSI/Wi-Fi : activés dans uniLoader, laissés désactivés dans U-Boot
   car inutiles au chargeur headless.
 
-Le patch mémoire en deux plages d'uniLoader **n'est pas repris** : uniLoader
-est un noyau Linux et a besoin d'un `/memory` correct, alors que U-Boot lit
-SMEM quand ce nœud est vide (D-021).
+Le patch mémoire en deux plages d'uniLoader est repris **uniquement dans
+`safe`** ; `debug` et `base` laissent `/memory` vide pour que U-Boot lise
+SMEM. Les deux stratégies sont documentées en D-021.
 
 Différences non reprises (volontairement ou non critiques) :
 
@@ -445,7 +446,7 @@ fichier de patch ou l'arbre uniLoader modifié, il faut le comparer à
 `uboot/dts/a71-uboot-debug.dtsi` + `uboot/dts/a71-uboot-safe.dtsi` pour récupérer d'éventuelles modifications
 invisibles dans le binaire.
 
-## D-021 — Mémoire U-Boot : SMEM, pas le DTB Android
+## D-021 — Mémoire U-Boot : SMEM ou banques uniLoader, pas le DTB Android
 
 **Confiance : [V]** — lecture du code U-Boot épinglé et du DTB Android,
 2026-12-14. Comportement runtime non testé sur l'appareil.
@@ -463,14 +464,35 @@ Chaîne réelle dans `arch/arm/mach-snapdragon/` :
 3. Le DTB Android de `artifacts/android.dtb` a un `/memory` de 16 octets tous
    nuls : il ne peut donc **pas** servir de source mémoire.
 
-Conséquence : la variante `safe` ne code plus la mémoire en dur. L'ancienne
-plage `0x80000000 + 0x1_00000000` supposait 8 Gio ; sur un SM-A715F 6 Gio,
-U-Boot se relocalisait au-delà de la RAM physique. Les trois variantes ont
-maintenant `/memory` vide et utilisent SMEM.
+Le « trou » de D-006 n'est pas un trou physique : la plage basse de 2 Gio
+(`0x8000_0000`–`0x1_0000_0000`) a booté jusqu'à l'espace utilisateur
+(`docs/BOOT-PROGRESS.md`). Le blocage à 6 Gio venait de la plage unique qui
+incluait les ~55 Mio du haut réservés au bootloader, pas de `0xC000_0000`.
+Les deux banques d'uniLoader excluent justement ce haut de RAM.
 
-À vérifier sur appareil : `bdinfo` / `bdinfo mem` doit annoncer la bonne
-taille, et `fdt print /memory` doit rester vide. Voir
-[`UBOOT-FIRST-FLASH.md`](UBOOT-FIRST-FLASH.md).
+Deux stratégies sont conservées :
+
+- `safe` reprend **les deux banques du DTB uniLoader** :
+  `0x8000_0000` + 2 Gio, puis `0x1_0000_0000` + ~3,95 Gio, soit ~5,95 Gio
+  au total. C'est une carte **6 Gio** (les ~55 Mio du haut restent au
+  bootloader), pas une carte 8 Gio. Sur un modèle 8 Gio, 2 Gio seraient
+  inutilisés, sans danger. C'est la carte de référence du DTB patché.
+- `debug` et `base` laissent `/memory` vide : U-Boot lit alors **SMEM** et
+  obtient la carte réelle de l'appareil, sans valeur codée en dur.
+
+Les deux sont utiles : `safe` teste la carte de référence, `debug` permet
+d'isoler un problème mémoire si `safe` n'atteint pas l'USB. Le DTB Android
+de l'en-tête reste inutilisable comme source mémoire (son `/memory` est vide).
+
+À vérifier sur appareil :
+
+- `safe` : `fdt print /memory` doit montrer les deux banques, `bdinfo` doit
+  annoncer ~6 Gio (ou la taille réelle si le modèle est 8 Gio, dont 2 Gio
+  non utilisés) ;
+- `debug` : `fdt print /memory` doit rester vide, `bdinfo` doit annoncer la
+  taille réelle lue dans SMEM.
+
+Voir [`UBOOT-FIRST-FLASH.md`](UBOOT-FIRST-FLASH.md).
 
 ## D-022 — Logs headless : fastboot `oem console`, pas `oem log`
 

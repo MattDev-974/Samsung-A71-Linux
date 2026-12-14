@@ -253,14 +253,27 @@ def check_embedded_dtb(dtb, variant):
     memory = [p for p in dtb.nodes if p == "/memory" or p.startswith("/memory@")]
     if not memory:
         fail("DTB U-Boot : noeud /memory absent")
-    zero = []
+    ranges = []
     for path in memory:
-        ranges = dtb.reg_ranges(path)
-        if ranges and all(size == 0 for _, size in ranges):
-            zero.append(path)
-    if not zero:
-        fail("DTB U-Boot : /memory renseigne en dur ; laisser SMEM decider "
-             "(voir docs/UBOOT-PORT.md)")
+        ranges.extend(dtb.reg_ranges(path))
+    if variant == "safe":
+        expected = [
+            (0x80000000, 0x80000000),
+            (0x100000000, 0xFCB00000),
+        ]
+        if ranges != expected:
+            fail("variante safe : /memory %s != deux plages uniLoader %s"
+                 % ([(hex(a), hex(b)) for a, b in ranges],
+                    [(hex(a), hex(b)) for a, b in expected]))
+        memory_mode = "deux plages uniLoader (~5,95 Gio)"
+    elif variant is not None:
+        if ranges and any(size for _, size in ranges):
+            fail("DTB U-Boot : /memory non vide ; laisser SMEM decider "
+                 "(voir docs/UBOOT-PORT.md)")
+    if any(size for _, size in ranges):
+        memory_mode = "deux plages (variante non encore verifiee)"
+    else:
+        memory_mode = "vide -> SMEM"
 
     usb = dtb.find("usb@a600000")
     dr_mode = dtb.string(usb, "dr_mode")
@@ -317,6 +330,7 @@ def check_embedded_dtb(dtb, variant):
         "sd_quirks": quirks,
         "sd_freq": freq,
         "framebuffer": "%dx%d" % (width, height),
+        "memory": memory_mode,
     }
 
 
@@ -408,7 +422,7 @@ def main():
         print("carte SD       : %s, max-frequency=%s"
               % ("no-1-8-v" if props["sd_quirks"] else "mainline",
                  props["sd_freq"] if props["sd_freq"] is not None else "defaut"))
-        print("memoire        : /memory vide -> SMEM")
+        print("memoire        : %s" % props["memory"])
         print("simplefb       : %s" % props["framebuffer"])
         print("ecran/Wi-Fi    : desactives")
         print("RESULTAT       : CONTRAT OK")

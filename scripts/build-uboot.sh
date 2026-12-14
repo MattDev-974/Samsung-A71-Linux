@@ -10,12 +10,12 @@
 #
 # Variantes (A71_UBOOT_VARIANT) :
 #   base  : DTB mainline brut, aucun patch (référence)
-#   debug : USB peripheral seulement ; contact initial recommandé
-#   safe  : USB + carte SD (no-1-8-v, 50 MHz)
+#   debug : USB peripheral seulement ; /memory vide -> SMEM
+#   safe  : mémoire uniLoader (deux banques) + USB + carte SD
 #
-# La mémoire n'est jamais codée en dur : U-Boot la lit dans SMEM quand le
-# /memory du DTB interne est vide. debug et safe démarrent en fastboot USB
-# (uboot/env/a71-fastboot.env) pour récupérer les logs sans écran.
+# safe reprend les deux banques du DTB uniLoader (~5,95 Gio, carte 6 Gio) ;
+# debug laisse /memory vide et laisse U-Boot lire SMEM. Les deux démarrent en
+# fastboot USB (uboot/env/a71-fastboot.env) pour les logs sans écran.
 #
 # Sortie par défaut : out/uboot/$VARIANT/boot-uboot-$VARIANT-UNTESTED.img
 # Prérequis hôte : git make gzip curl python3 bison flex xxd truncate
@@ -32,7 +32,7 @@ LINUX_COMMIT=$(manifest_get "$MANIFEST" kernel.commit) || die "manifeste : kerne
 is_todo_value "$LINUX_COMMIT" && die "manifeste : kernel.commit non résolue"
 
 CROSS_COMPILE=${CROSS_COMPILE:-$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux-gnu-}
-VARIANT=${A71_UBOOT_VARIANT:-debug}
+VARIANT=${A71_UBOOT_VARIANT:-safe}
 case "$VARIANT" in
     base | debug | safe) ;;
     *) die "A71_UBOOT_VARIANT invalide : $VARIANT (base|debug|safe)" ;;
@@ -141,6 +141,11 @@ if [ "$VARIANT" = "base" ]; then
 else
     ENV_DESC="fastboot USB au démarrage"
 fi
+if [ "$VARIANT" = "safe" ]; then
+    MEM_DESC="deux banques uniLoader (~5,95 Gio)"
+else
+    MEM_DESC="SMEM (carte réelle)"
+fi
 cat >"$OUTDIR/UNTESTED.txt" <<EOF
 UNTESTED / NOT_FLASHABLE
 Image candidate U-Boot pour Galaxy A71.
@@ -150,7 +155,7 @@ U-Boot ${UBOOT_COMMIT}
 Kernel Linux ${LINUX_COMMIT}
 DTB Android : artifacts/android.dtb (en-tête, obligatoire pour sboot)
 DTB U-Boot  : sm7150-samsung-a715f.dtb (ajouté à u-boot.bin)
-Mémoire     : SMEM (aucune taille codée en dur)
+Mémoire     : ${MEM_DESC}
 Environnement : ${ENV_DESC}
 Rollback    : garder dist/boot.img ou un boot.img Android d'origine.
 Procédure   : docs/UBOOT-FIRST-FLASH.md

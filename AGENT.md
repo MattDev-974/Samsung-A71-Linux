@@ -28,7 +28,7 @@ au headless.
 | U-Boot sm7150 : build | **OK hors appareil** |
 | `boot.img` U-Boot candidat | **assemblé, validé, non flashé** |
 | Overlay DTB A71 (USB, SD) | **appliqué et vérifié** |
-| Mémoire U-Boot | **lue dans SMEM** (aucune taille codée) |
+| Mémoire U-Boot | `safe` : deux banques uniLoader ; `debug`/`base` : SMEM |
 | Environnement headless (fastboot au boot) | **ajouté** |
 | Validateur d'image avant flash | **ajouté, testé** |
 | Outil de diagnostic fastboot | **ajouté** |
@@ -52,9 +52,12 @@ au headless.
 - **Mainline A71** : ajouté à `u-boot.bin`, utilisé par U-Boot.
   `board_fdt_blob_setup()` préfère le DTB interne ; le DTB Android n'est lu
   que si l'interne est invalide.
-- **Mémoire** : `/memory` vide dans le DTB interne → U-Boot lit SMEM
-  (`dram.c`). Le DTB Android a aussi un `/memory` vide : il ne peut pas servir
-  de source mémoire (D-021). Ne jamais coder 6/8 Gio en dur.
+- **Mémoire** : deux stratégies (D-021).
+  `safe` reprend les deux banques du DTB uniLoader (`0x8000_0000` + 2 Gio,
+  `0x1_0000_0000` + ~3,95 Gio, ~5,95 Gio au total, carte 6 Gio).
+  `debug` et `base` laissent `/memory` vide → U-Boot lit SMEM (`dram.c`).
+  Le DTB Android a aussi un `/memory` vide : il ne peut pas servir de source.
+  Ne jamais remplacer les deux banques par une seule plage.
 
 ### Comparaison DTB (D-020)
 
@@ -64,10 +67,10 @@ actifs. U-Boot est construit en trois variantes :
 
 - `base` : DTB mainline brut (91 896 o), mémoire 0 (SMEM), USB `otg`, SD
   mainline ; environnement qcom-phone d'origine (référence) ;
-- `debug` : USB `peripheral` seulement (91 848 o) ; fastboot USB au boot ;
-  **premier contact recommandé** ;
-- `safe` : USB + SD `no-1-8-v`/50 MHz (91 896 o) ; memory 0 (SMEM) ; fastboot
-  USB au boot ; pour la lecture SD, après validation USB.
+- `debug` : USB `peripheral` seulement (91 848 o) ; `/memory` vide → SMEM ;
+  fastboot USB au boot ; **contrôle de la carte réelle** ;
+- `safe` : mémoire uniLoader (deux banques, ~5,95 Gio) + USB + SD
+  `no-1-8-v`/50 MHz (91 912 o) ; fastboot USB au boot ; **premier contact**.
 
 L'overlay est dans `uboot/dts/a71-uboot-debug.dtsi` et
 `uboot/dts/a71-uboot-safe.dtsi`. DSI/Wi-Fi restent désactivés (headless).
@@ -110,7 +113,7 @@ bash tests/installer/run-tests.sh
 bash tests/hardening/run-tests.sh
 shellcheck -x scripts/*.sh install.sh build.sh
 
-# build U-Boot + boot.img candidat (debug par défaut)
+# build U-Boot + boot.img candidat (safe par défaut)
 CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh
 
 # variantes
@@ -120,7 +123,7 @@ A71_UBOOT_VARIANT=safe  CROSS_COMPILE=… ./scripts/build-uboot.sh
 
 # validation avant flash
 python3 scripts/check-uboot-image.py \
-    --image out/uboot/debug/boot-uboot-debug-UNTESTED.img --variant debug
+    --image out/uboot/safe/boot-uboot-safe-UNTESTED.img --variant safe
 
 # diagnostics une fois l'appareil en fastboot U-Boot
 ./scripts/uboot-diag.sh
@@ -171,8 +174,10 @@ toolchain. Il est recalculé à chaque build.
 - [x] SD : SDHC2, GCC SDCC2, RPMh PM6150L LDO6/LDO9, GPIO 69 présents ;
 - [x] `CONFIG_PANIC_HANG`, `CONFIG_CONSOLE_RECORD`, `oem console`,
   `oem run` présents ;
-- [x] mémoire : SMEM, aucune taille codée en dur ;
-- [ ] reste à confirmer sur appareil : SMEM, USB gadget, boutons, simplefb.
+- [x] mémoire : `safe` reprend les deux banques uniLoader ; `debug`/`base`
+      lisent SMEM ;
+- [ ] reste à confirmer sur appareil : les deux stratégies mémoire, USB
+      gadget, boutons, simplefb.
 
 Critère : build reproductible, binaire ARM64, en-tête `boot.img` conforme,
 aucun changement de `dist/`.
@@ -183,9 +188,9 @@ Procédure complète : `docs/UBOOT-FIRST-FLASH.md`. Résumé :
 
 - [ ] sauvegarder la partition `BOOT` actuelle (root/TWRP/heimdall dump) et
   vérifier son SHA-256 ; garder deux copies ;
-- [ ] valider `debug` avec `check-uboot-image.py --variant debug` ;
+- [ ] valider `safe` avec `check-uboot-image.py --variant safe` ;
 - [ ] entrer en Download mode (Volume haut + bas + USB), `heimdall detect` ;
-- [ ] `sudo heimdall flash --BOOT out/uboot/debug/boot-uboot-debug-UNTESTED.img` ;
+- [ ] `sudo heimdall flash --BOOT out/uboot/safe/boot-uboot-safe-UNTESTED.img` ;
 - [ ] observer `lsusb` (`18d1:4ee0`), `fastboot devices`,
   `fastboot oem console`, puis `scripts/uboot-diag.sh` ;
 - [ ] en cas d'échec : reflasher la sauvegarde `BOOT` et documenter.
@@ -195,9 +200,10 @@ Pas seulement « l'écran s'allume ».
 
 ### Étape 2 bis — Après le premier contact
 
-- [ ] `bdinfo` confirme la taille de RAM (6/8 Gio) et `fdt print /memory` vide ;
+- [ ] `bdinfo` confirme la taille de RAM (6/8 Gio) et `fdt print /memory`
+      montre les deux banques de `safe` ;
 - [ ] `mmc list` voit la carte SD ;
-- [ ] valider `safe` (USB + SD) avec la même procédure ;
+- [ ] tester `debug` (SMEM) : `fdt print /memory` vide, `bdinfo` identique ;
 - [ ] documenter les résultats dans `UBOOT-FIRST-FLASH.md` (fiche) et
   `DECOUVERTES.md`.
 
@@ -223,12 +229,15 @@ Pas seulement « l'écran s'allume ».
 - **Ne pas supprimer `artifacts/android.dtb`** : il est requis par `sboot`.
 - **Ne pas flasher** sans sauvegarde de `BOOT` et procédure de rollback.
 - **Ne pas présenter** le candidat comme bootable : aucun test réel.
-- **Ne pas coder la RAM en dur** : SMEM est la source ; 6/8 Gio selon
-  l'appareil.
+- **Ne pas coder une RAM non vérifiée** : `safe` garde les deux banques
+  uniLoader (~6 Gio, 8 Gio non exploités sur un modèle 8 Gio) ; `debug`
+  lit SMEM. Ne pas fusionner les deux banques en une seule plage.
 - **Ne pas compter sur `fastboot oem log`** : utiliser `oem console`
   (D-022).
-- **Le premier flash se fait avec `debug`**, pas `safe` : une seule variable
-  à la fois.
+- **Le premier flash se fait avec `safe`** (mémoire uniLoader) ; `debug`
+  (SMEM) sert de contrôle si `safe` n'atteint pas l'USB.
+- **Ne pas oublier les deux banques** : `safe` les reprend d'uniLoader ;
+  ne pas les remplacer par une seule plage couvrant le trou.
 - **Ne pas modifier `main`** ni `dist/`.
 - Le DTB U-Boot a l’écran/Wi-Fi désactivés : c’est volontaire pour le
   chargeur ; le noyau utilisera son DTB SD.
@@ -242,8 +251,8 @@ git status --short                # doit être propre après commit
 bash -n scripts/build-uboot.sh
 bash tests/uboot/run-tests.sh
 python3 scripts/check-uboot-image.py \
-    --image out/uboot/debug/boot-uboot-debug-UNTESTED.img --variant debug
-cat out/uboot/debug/header.txt
+    --image out/uboot/safe/boot-uboot-safe-UNTESTED.img --variant safe
+cat out/uboot/safe/header.txt
 ```
 
 ## 9. Journal
