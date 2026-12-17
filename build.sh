@@ -241,6 +241,123 @@ run_env() {
 
 exists() { [ -e "$1" ]; }
 
+# --- marqueurs d'entree (R3) --------------------------------------------
+MARKER_DIR="$REPO_ROOT/work/markers"
+EXPECTED_RELEASE=${EXPECTED_RELEASE:-6.18.0-rc1-a71+}
+
+step_inputs() {
+    local f
+    case "$1" in
+        deps) printf '%s\n' "$REPO_ROOT/build.sh" ;;
+        fetch) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/fetch-sources.sh" ;;
+        toolchain) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/prepare-toolchain.sh" ;;
+        minirootfs) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/prepare-rootfs.sh" ;;
+        apkbootstrap) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/internal/prepare-apk-bootstrap.sh" ;;
+        kernel)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/configs/a71-kernel.config" \
+                "$REPO_ROOT/scripts/kernel-build.sh" "$REPO_ROOT/scripts/build-kernel.sh" \
+                "$REPO_ROOT/scripts/common.sh" "$REPO_ROOT/scripts/merge-kernel-config.sh"
+            ;;
+        base)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-base.sh" \
+                "$REPO_ROOT/configs/alpine-packages.lock" "$REPO_ROOT/configs/alpine-tools.lock"
+            find "$REPO_ROOT/base" -type f 2>/dev/null
+            ;;
+        modules) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/integrate-kernel-modules.sh" ;;
+        rootfs)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-rootfs-functional.sh" \
+                "$REPO_ROOT/configs/rootfs-mode-policy.txt" "$REPO_ROOT/scripts/rootfs-modes.py"
+            find "$REPO_ROOT/base" -type f 2>/dev/null
+            ;;
+        initramfs)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-initramfs.sh" "$REPO_ROOT/scripts/mkcpio.py"
+            find "$REPO_ROOT/initramfs" -type f 2>/dev/null
+            ;;
+        image) printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-kernel.sh" "$REPO_ROOT/scripts/kernel-build.sh" "$REPO_ROOT/scripts/dtb-bootargs.py" ;;
+        dtb)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/internal/make-headless-dtb.py"
+            find "$REPO_ROOT/uboot/dts" -type f 2>/dev/null
+            ;;
+        uboot)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-uboot.sh" \
+                "$REPO_ROOT/scripts/mkbootimg.py" "$REPO_ROOT/scripts/mkcpio.py" \
+                "$REPO_ROOT/scripts/android_boot.py" "$REPO_ROOT/artifacts/android.dtb"
+            find "$REPO_ROOT/uboot" -type f 2>/dev/null
+            ;;
+        finalize) printf '%s\n' "$REPO_ROOT/scripts/internal/finalize-rootfs-boot.sh" "$REPO_ROOT/configs/rootfs-mode-policy.txt" ;;
+        ext4) printf '%s\n' "$REPO_ROOT/scripts/build-rootfs-image.sh" "$REPO_ROOT/scripts/ext4-manifest.py" ;;
+        sd) printf '%s\n' "$REPO_ROOT/scripts/build-sd-image.sh" ;;
+        *) : ;;
+    esac | while IFS= read -r f; do
+        [ -n "$f" ] && [ -f "$f" ] && sha256sum "$f"
+    done
+}
+
+step_hash() {
+    step_inputs "$1" | sha256sum | awk '{print $1}'
+}
+
+marker_matches() {
+    local step=$1 marker="$MARKER_DIR/$1.sha256" current
+    [ -f "$marker" ] || return 1
+    current=$(step_hash "$step")
+    [ "$(cat "$marker")" = "$current" ]
+}
+
+write_marker() {
+    local step=$1
+    [ "$DRY_RUN" = 1 ] && return 0
+    mkdir -p "$MARKER_DIR"
+    step_hash "$step" >"$MARKER_DIR/$step.sha256"
+}
+
+# R4 : le vermagic des modules doit correspondre au noyau construit.
+check_modules_vermagic() {
+    [ "$DRY_RUN" = 1 ] && return 0
+    local modules_dir="$ROOTFS_FUNC/lib/modules/$EXPECTED_RELEASE" ko vermagic
+    [ -d "$modules_dir" ] || die_code "$EXIT_STEP" "vermagic : modules absents ($modules_dir)"
+    ko=$(find "$modules_dir" -name '*.ko' -print -quit)
+    [ -n "$ko" ] || die_code "$EXIT_STEP" "vermagic : aucun module .ko"
+    if command -v modinfo >/dev/null 2>&1; then
+        vermagic=$(modinfo -F vermagic "$ko" 2>/dev/null | awk '{print $1}')
+    else
+        # .modinfo contient "vermagic=<release> SMP ..." en clair.
+        vermagic=$(strings "$ko" 2>/dev/null | sed -n 's/^vermagic=//p' | awk '{print $1}' | head -n 1)
+    fi
+    [ "$vermagic" = "$EXPECTED_RELEASE" ] ||
+        die_code "$EXIT_STEP" "vermagic $vermagic != $EXPECTED_RELEASE ($ko)"
+    say "vermagic OK : $vermagic"
+}
+
+write_buildinfo() {
+    [ "$DRY_RUN" = 1 ] && return 0
+    local out="$REPO_ROOT/out/BUILDINFO.txt"
+    {
+        printf 'build_date=%s\n' "$(date -Is)"
+        printf 'source_date_epoch=%s\n' "$EPOCH"
+        printf 'host=%s\n' "$(uname -a)"
+        printf 'jobs=%s\n' "$JOBS"
+        if git -C "$REPO_ROOT" rev-parse HEAD >/dev/null 2>&1; then
+            printf 'git_head=%s\n' "$(git -C "$REPO_ROOT" rev-parse HEAD)"
+            printf 'git_dirty=%s\n' "$(git -C "$REPO_ROOT" status --porcelain | wc -l)"
+        fi
+        printf 'kernel_commit=%s\n' "$(awk '/^kernel:/{f=1} f&&/^  commit:/{print $2; exit}' "$REPO_ROOT/manifest.yaml")"
+        printf 'uboot_commit=%s\n' "$(awk '/^uboot:/{f=1} f&&/^  commit:/{print $2; exit}' "$REPO_ROOT/manifest.yaml")"
+        printf 'alpine_version=%s\n' "$(awk '/^distribution:/{f=1} f&&/^  version:/{print $2; exit}' "$REPO_ROOT/manifest.yaml")"
+        printf 'toolchain=%s\n' "$(awk '/^toolchain:/{f=1} f&&/^  version:/{print $2; exit}' "$REPO_ROOT/manifest.yaml")"
+        printf 'gcc=%s\n' "$(gcc --version 2>/dev/null | head -n 1)"
+        printf 'python=%s\n' "$(python3 --version 2>&1)"
+        printf 'e2fsprogs=%s\n' "$(mke2fs -V 2>&1 | head -n 1)"
+        printf 'kmod=%s\n' "$(depmod --version 2>/dev/null | head -n 1)"
+        for f in out/Image-embedded out/a71-headless.dtb \
+            out/uboot/sdboot/boot-uboot-sdboot.img \
+            work/sdcard/A71ROOT.ext4 work/sdcard/a71-sd.img; do
+            [ -f "$REPO_ROOT/$f" ] && printf 'sha256 %s  %s\n' "$(sha256sum "$REPO_ROOT/$f" | awk '{print $1}')" "$f"
+        done
+    } >"$out"
+    say "BUILDINFO : $out"
+}
+
 step_deps() {
     if [ "$CHECK_DEPS" = 0 ]; then
         say "dependances : verification ignoree (--no-deps)"
@@ -326,7 +443,10 @@ step_modules() {
 
 step_rootfs() {
     local extra=()
-    [ "$FORCE" = 1 ] && extra+=(--force)
+    if [ "$FORCE" = 1 ]; then
+        extra+=(--force)
+        rm -rf "$ROOTFS_FUNC.pre-d1"
+    fi
     run "$REPO_ROOT/scripts/build-rootfs-functional.sh" \
         --manifest "$REPO_ROOT/manifest.yaml" \
         --rootfs-in "$ROOTFS_MODULES" \
@@ -431,13 +551,30 @@ for i in $(seq "$START" "$END"); do
     step=${STEPS[$i]}
     out=$(step_output "$step")
     if [ "$SKIP_EXISTING" = 1 ] && [ "$FORCE" != 1 ] && [ -n "$out" ] && exists "$out"; then
-        say "[$((i + 1))/${#STEPS[@]}] $step : deja present ($out)"
-        continue
+        if marker_matches "$step"; then
+            say "[$((i + 1))/${#STEPS[@]}] $step : deja present, entrees inchangees ($out)"
+            continue
+        fi
+        say "[$((i + 1))/${#STEPS[@]}] $step : entrees modifiees, reconstruction"
     fi
     say "[$((i + 1))/${#STEPS[@]}] $step"
-    "step_$step" || die_code "$EXIT_STEP" "etape en echec : $step"
+    # Sous-shell autonome avec set -e : un appel dans une condition (if, ||)
+    # desactive errexit dans toute la fonction et masque un echec
+    # intermediaire (ex. step_image). On capture le code explicitement.
+    set +e
+    ( set -e; "step_$step" )
+    step_rc=$?
+    set -e
+    if [ "$step_rc" -ne 0 ]; then
+        die_code "$EXIT_STEP" "etape en echec : $step"
+    fi
+    write_marker "$step"
+    case "$step" in
+        modules | rootfs | finalize) check_modules_vermagic ;;
+    esac
 done
 
+write_buildinfo
 say "build termine"
 say "image SD : $REPO_ROOT/work/sdcard/a71-sd.img"
 say "U-Boot   : $REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot.img"
