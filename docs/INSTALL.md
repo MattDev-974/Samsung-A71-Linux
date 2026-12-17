@@ -7,7 +7,7 @@ flasher U-Boot.
 
 ## Avant de commencer
 
-- construire l'image : `./build.sh` ;
+- construire l'image : `./build.sh` (compile aussi Heimdall) ;
 - brancher la carte via un lecteur USB (pas un disque interne) ;
 - vérifier le chemin avec `lsblk -o NAME,RM,TRAN,SIZE,MODEL` ;
 - sauvegarder `BOOT` si tu vas flasher (voir `docs/FLASH-AND-ROLLBACK.md`).

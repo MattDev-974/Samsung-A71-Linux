@@ -12,8 +12,8 @@ sudo ./build.sh --install-deps          # apt / dnf / pacman
 ```
 
 Outils requis : `bash awk sed grep tar gzip xz git make gcc bison flex bc xxd
-cpio curl python3 perl file openssl sha256sum e2fsprogs fdisk sfdisk kmod`
-(plus `heimdall` pour le flash, voir `install.sh flash`).
+cpio curl python3 perl file openssl sha256sum e2fsprogs fdisk sfdisk kmod
+cmake pkg-config g++ libusb-1.0` (pour Heimdall).
 
 ## Commandes
 
@@ -26,7 +26,7 @@ cpio curl python3 perl file openssl sha256sum e2fsprogs fdisk sfdisk kmod`
 ```
 
 Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
-rootfs initramfs image dtb uboot finalize ext4 sd`.
+rootfs initramfs image dtb uboot heimdall finalize ext4 sd`.
 
 Le build ne monte rien, ne flashe rien et ne demande pas `sudo`, sauf
 `--install-deps`.
@@ -37,6 +37,7 @@ Le build ne monte rien, ne flashe rien et ne demande pas `sudo`, sauf
 out/Image-embedded                      noyau + initramfs intégré
 out/a71-headless.dtb                    DTB headless
 out/uboot/sdboot/boot-uboot-sdboot.img   image BOOT U-Boot
+build/tools/heimdall/bin/heimdall       Heimdall compilé (flash)
 work/sdcard/A71ROOT.ext4                rootfs ext4
 work/sdcard/a71-sd.img                  image SD complète
 ```

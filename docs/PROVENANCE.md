@@ -10,11 +10,30 @@ n'est pas établi**. Il ne remplace pas une vérification cryptographique.
 | **Checksum publié par le fournisseur** | `alpine-minirootfs-3.22.8-aarch64.tar.gz.sha256` | l'éditeur de la distribution déclare ce hash pour ce fichier |
 | **Source amont Git** | `git ls-remote` sur le dépôt du noyau | le serveur annonce ce SHA pour cette référence |
 | **Métadonnée d'API** | API GitHub / GitLab (date, signature, licence) | la forge rapporte ces informations ; ce n'est pas une preuve cryptographique locale |
-| **Observation historique du dépôt** | `dist/boot.img`, `base/lib/modules` | ce que le dépôt contenait à un instant donné, non reproduit ici |
+| **Observation historique du dépôt** | `dist/boot.img`, `base/lib/modules` | ce que le dépôt contenait à un instant donné ; retirés du suivi le 2026-12-17, accessibles via `v0.1-uniloader` |
 | **Résultat local** | `sha256sum` d'un fichier présent | l'intégrité du fichier **local**, pas sa provenance |
 
 Le dépôt du noyau est **tiers** : il n'est ni Samsung, ni kernel.org, ni une
 distribution. Il est « amont » au sens de « source choisie par le projet ».
+
+## Heimdall
+
+Heimdall est compilé depuis `https://github.com/Benjamin-Dobell/Heimdall` au
+commit `699549e3c661e868656147cdad35189469198f4d` (tag `v1.4.2`), vérifié via
+l'API GitHub. Deux patchs locaux sont appliqués :
+
+- `0001-reset-usb-before-handshake.patch` : reprend le diff public de la PR
+  #478, **ouverte et non fusionnée** au moment de l'écriture ;
+- `0002-handshake-timeout-5s.patch` : porte le handshake de 1 s à 5 s.
+
+Le binaire produit n'est pas versionné. Sa validation sur appareil est T-K
+(`docs/A-TESTER.md`) et reste à faire.
+
+## DTB Android
+
+`artifacts/android.dtb` reste le **seul binaire versionné** : `sboot` exige un
+DTB Android dans l'en-tête `boot.img` et le dépôt ne sait pas encore le
+reproduire depuis une source. Il sera retiré après le test T-J.
 
 Consultation initiale : **2026-10-22** (horloge système).
 

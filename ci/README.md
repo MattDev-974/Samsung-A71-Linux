@@ -25,5 +25,10 @@ Contrôles exécutés par le workflow de référence :
 - absence de blobs Samsung/Qualcomm (`check-no-blobs.sh`) ;
 - `install.sh`, `install.sh sd`, `install.sh flash`, `build.sh --help` ;
 - tests hermétiques des garde-fous disque et de l'installateur ;
+- tests e2e de `install.sh sd` / `install.sh flash` sur périphérique loop ;
 - validateur d'image U-Boot ;
-- base Alpine x86_64 reproductible et base arm64 via QEMU.
+- compilation de Heimdall depuis les sources épinglées + patchs ;
+- build depuis un clone vierge (`clean-clone-build.sh --quick`) ;
+- base Alpine x86_64 reproductible et base arm64 via QEMU ;
+- job `full-build` manuel/nocturne avec artefacts, `SHA256SUMS` et
+  `BUILDINFO.txt`.
