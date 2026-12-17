@@ -54,35 +54,59 @@ committé).
 
 ## Installation pas à pas
 
-### 1. Récupérer et vérifier le projet
+### 1. Récupérer le projet
 
 ```bash
 git clone https://github.com/MattDev-974/Samsung-A71-Linux
 cd Samsung-A71-Linux
-(cd dist && sha256sum -c SHA256SUMS)
 ```
 
-Les fichiers prêts à l'emploi sont dans `dist/` :
+Le chemin **U-Boot/sdboot** utilise une image disque complète
+(`work/sdcard/a71-sd.img`) : table MBR, partition `A71ROOT` ext4, noyau et DTB
+dans `/boot`, rootfs Alpine 3.22.8. U-Boot est flashé séparément sur `BOOT`.
 
-| Fichier | Rôle |
-|---|---|
-| `dist/boot.img` | noyau Linux + chargeur + initramfs (partition `BOOT`) |
-| `dist/a71-base.tar.gz` | base Alpine/OpenRC (OpenSSH, réseau USB, NTP, modules) |
-| `dist/heimdall` | outil de flash précompilé |
-| `dist/SHA256SUMS` | empreintes SHA-256 |
-
-`dist/` est un **instantané** construit avec Alpine 3.22.7. Il fonctionne,
-mais n'est plus reproductible à l'identique depuis que le CDN Alpine a retiré
-cette révision : voir [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md).
-
-### 2. Préparer Heimdall
+### 2. Dépendances hôte
 
 ```bash
-chmod +x dist/heimdall
-sudo cp dist/heimdall /usr/local/bin/heimdall
+./scripts/host-deps.sh check
+sudo ./scripts/host-deps.sh install
+# sans root (Debian/Ubuntu) pour fdisk/sfdisk et kmod/depmod :
+./scripts/host-deps.sh install --local
 ```
 
-### 3. Repérer la carte SD
+Outils principaux : `gcc make bison flex bc xxd cpio git curl python3
+openssl e2fsprogs fdisk kmod`, plus `heimdall` pour le flash.
+
+### 3. Construire l'image (ou réutiliser l'existante)
+
+Tout reconstruire depuis les sources épinglées de `manifest.yaml` :
+
+```bash
+./scripts/build-all.sh
+```
+
+Reprendre à une étape, ou forcer une reconstruction :
+
+```bash
+./scripts/build-all.sh --from rootfs
+./scripts/build-all.sh --only sd --force
+```
+
+Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
+rootfs initramfs image dtb uboot finalize ext4 sd`.
+
+Sorties :
+
+```text
+work/sdcard/A71ROOT.ext4
+work/sdcard/a71-sd.img
+out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
+```
+
+Les noyaux et U-Boot ne sont pas vendorees : `fetch-sources.sh` clone les
+commits exacts de `manifest.yaml` dans `src/kernel` et `build/uboot-src`.
+
+### 4. Repérer la carte SD
 
 Brancher la carte (lecteur USB de préférence), puis :
 
@@ -90,83 +114,94 @@ Brancher la carte (lecteur USB de préférence), puis :
 lsblk -o NAME,RM,TRAN,SIZE,MODEL
 ```
 
-La carte doit apparaître comme un **disque amovible** (`RM=1`, souvent
-`TRAN=usb`) avec le modèle et la taille attendus. Ne jamais utiliser un disque
-système.
+La carte doit être un **disque amovible** (`RM=1`, souvent `TRAN=usb`). Ne
+jamais utiliser un disque système.
 
-### 4. Construire le rootfs et l'installer
+### 5. Installer sur la carte
 
-D'abord à blanc, pour vérifier la cible sans rien écrire :
-
-```bash
-./scripts/a71-setup.sh --dry-run --target /dev/sdX
-```
-
-Puis pour de vrai (le script redemande de taper le chemin exact du
-périphérique avant de formater) :
+D'abord à blanc :
 
 ```bash
-sudo ./scripts/a71-setup.sh --target /dev/sdX
+./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
 ```
 
-L'assistant demande le nom d'hôte, le fuseau, l'authentification SSH, la clé
-publique, un éventuel utilisateur, puis écrit une image ext4 `a71root` sur la
-carte.
-
-Pour un utilisateur et une clé SSH sans interaction :
+Puis pour de vrai :
 
 ```bash
-sudo A71_TARGET_DEV=/dev/sdX ./scripts/a71-setup.sh --defaults
+sudo ./scripts/a71-disk-install.sh --device /dev/sdX \
+    --hostname a71 --timezone Indian/Reunion \
+    --ssh-key ~/.ssh/id_ed25519.pub
 ```
 
-Sans `--target` (ou `A71_TARGET_DEV`), `--defaults` refuse de deviner un
-disque.
+L'installateur :
 
-### 5. Passer le téléphone en Download mode
+1. vérifie l'image et son SHA-256 ;
+2. refuse un disque non amovible, monté, swap ou système ;
+3. écrit `a71-sd.img` (la carte est **entièrement effacée**) ;
+4. étend `A71ROOT` à toute la capacité de la carte ;
+5. applique le nom d'hôte, le fuseau et la clé publique root ;
+6. peut flasher U-Boot sdboot avec `--flash-sdboot`.
+
+Options utiles : `--no-expand`, `--verify-only`, `--root-password`,
+`--password-auth`, `--flash-sdboot`, `--uboot-image FILE`, `--yes`.
+
+Alternative interactive :
+
+```bash
+sudo ./scripts/a71-assistant.sh install
+```
+
+### 6. Flasher U-Boot sdboot
+
+Si tu n'as pas utilisé `--flash-sdboot` :
 
 1. Éteindre le téléphone (Power 20 s si nécessaire).
 2. Maintenir **Volume Haut + Volume Bas** et brancher le câble.
-3. Accepter l'avertissement : l'écran affiche le mode Download.
-
-Vérifier côté PC :
-
-```bash
-lsusb | grep 04e8:685d
-```
-
-### 6. Flasher le noyau
+3. Vérifier `lsusb | grep 04e8:685d`.
+4. Flasher :
 
 ```bash
-sudo ./scripts/a71-install.sh boot          # ou : sudo ./scripts/a71-install.sh --dry-run boot
+sudo ./scripts/flash-uboot.sh
 ```
 
-Le script attend le Download mode et écrit `dist/boot.img` sur la partition
-`BOOT`. Il ne touche ni `USERDATA`, ni `RECOVERY`, ni `SUPER`.
+Le script attend le Download mode et écrit uniquement `BOOT` avec
+`out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img`.
 
 ### 7. Premier démarrage
 
-1. Débrancher le câble.
-2. Maintenir **Power 20 s** pour démarrer.
-3. Rebrancher le câble au PC et attendre ~60 s.
+1. Insérer la carte SD.
+2. Débrancher l'USB.
+3. Démarrer le téléphone.
 
-Le téléphone démarre sur la carte SD : OpenRC affiche la séquence de boot,
-puis `login:` sur l'écran (si l'affichage fonctionne), et le réseau USB
-apparaît côté PC (interface `usb0` ou `enp…`).
+U-Boot attend 3 s, charge `/boot/Image-embedded` et
+`/boot/a71-headless.dtb`, puis passe la main au noyau. L'écran reste **noir**
+(c'est normal : DTB headless). Si la carte ou les fichiers manquent, U-Boot
+retombe en fastboot.
 
-### 8. Se connecter en SSH
+Rebrancher l'USB au PC. Le téléphone expose :
+
+- `/dev/ttyACM0` : console root sur `ttyGS0` ;
+- `usb0` : `172.16.42.1/24` (RNDIS) ;
+- `usb1` : `172.16.43.1/24` (ECM).
+
+### 8. Se connecter
+
+Console série :
+
+```bash
+screen /dev/ttyACM0 115200
+```
+
+SSH par clé :
 
 ```bash
 ssh -i ~/.ssh/id_ed25519 root@172.16.42.1
 ```
 
-La première connexion mémorise la clé d'hôte dans `~/.ssh/a71_known_hosts` ;
-les suivantes vérifient qu'elle n'a pas changé.
-
 Pour donner Internet au téléphone via le PC :
 
 ```bash
-ip route | awk '/default/{print $5; exit}'     # interface Internet du PC
-sudo ./scripts/host-nat.sh usb0                # ou l'interface USB observée
+sudo ./scripts/host-nat.sh usb0
 ```
 
 Puis, sur le téléphone :
@@ -175,27 +210,23 @@ Puis, sur le téléphone :
 apk update && apk add nano htop curl
 ```
 
-## Reconstruction depuis les sources
-
-Les sources Linux et U-Boot ne sont pas vendorees : elles sont récupérées aux
-commits épinglés dans `manifest.yaml`.
+## Reconstruction et personnalisation
 
 ```bash
-./scripts/fetch-sources.sh --all
+# tout reconstruire (noyau + U-Boot + rootfs + ext4 + SD)
+./scripts/build-all.sh --force
+
+# seulement le rootfs et l'image SD
+./scripts/build-all.sh --from rootfs --force
+
+# seulement l'image SD
+./scripts/build-all.sh --only sd --force
 ```
 
-## Reconstruction depuis les sources
-
-```bash
-# base Alpine reproductible (sans root ni QEMU)
-SOURCE_DATE_EPOCH=1767225600 ./scripts/build-base.sh out/a71-base.tar.gz
-
-# personnalisation + installation
-sudo ./scripts/a71-setup.sh --target /dev/sdX
-```
-
-Versions figées, vérification SHA-256 et procédure de mise à jour :
-[`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) et
+L'installateur applique la configuration **après** écriture de l'image :
+inutile de reconstruire le rootfs pour changer le nom d'hôte, le fuseau ou la
+clé SSH. Les versions figées, les SHA-256 et la procédure de mise à jour sont
+dans [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) et
 [`docs/BUILD.md`](docs/BUILD.md).
 
 ## Revenir à Android
@@ -204,36 +235,39 @@ L'installation sur **carte SD** ne modifie pas `USERDATA` : les données
 Android restent sur le téléphone, simplement inaccessibles tant que `BOOT`
 contient Linux.
 
+Le chemin U-Boot/sdboot ne touche que `BOOT` et la carte SD. Pour revenir à
+Android :
+
 1. Se procurer un `boot.img` d'origine **pour SM-A715F** (sauvegarde faite
    avant l'installation, ou firmware/LineageOS officiel de votre modèle).
-2. Repasser en Download mode.
+2. Repasser en Download mode (`Volume Haut + Bas` + USB).
 3. Flasher ce fichier sur `BOOT` :
 
    ```bash
-   sudo A71_BOOT=/chemin/vers/boot-android.img ./scripts/a71-install.sh boot
+   sudo heimdall flash --BOOT /chemin/vers/boot-android.img
    ```
 
-4. Redémarrer : Android doit revenir avec ses données.
+4. Retirer la carte SD et redémarrer : Android doit revenir avec ses données.
 
-Si vous avez installé dans `USERDATA` (option « écrase Android »), les données
-Android sont perdues. La restauration exige un firmware complet et un outil
-Samsung (Odin/Heimdall), hors du périmètre de ce dépôt. Cette procédure n'a
-**pas été testée** ici ; voir [`docs/FLASH-AND-ROLLBACK.md`](docs/FLASH-AND-ROLLBACK.md).
+Le rootfs Linux reste sur la carte SD et ne modifie pas `USERDATA`. La
+restauration complète d'un firmware Samsung (Odin/Heimdall) reste hors du
+périmètre de ce dépôt ; voir
+[`docs/FLASH-AND-ROLLBACK.md`](docs/FLASH-AND-ROLLBACK.md).
 
 ## Dépannage
 
 | Symptôme | Piste |
 |---|---|
-| Retour immédiat en Download mode | `BOOT` mal flashé : refaire l'étape 6 avec un `boot.img` valide. |
+| Retour immédiat en Download mode | `BOOT` mal flashé : refaire l'étape 6 (`flash-uboot.sh`) avec l'image sdboot. |
 | Écran noir, mais le PC voit le téléphone | Attendre 90 s (carte lente) ; l'affichage est dégradé, ce n'est pas forcément un échec de boot. |
-| Pas d'interface USB côté PC | Vérifier `ip -br addr` et `lsusb` ; rebrancher le câble ; essayer un autre port (pas de hub). |
+| Pas d'interface USB côté PC | Vérifier `ip addr` (BusyBox n'a pas `-br`) et `lsusb` ; rebrancher le câble ; essayer un autre port (pas de hub). |
 | Pas d'adresse `172.16.42.x` | Le PC doit accepter le DHCP du téléphone. Vérifier `journalctl -k` côté PC, puis rebrancher. |
-| SSH refusé (`Permission denied`) | Vérifier la clé : `ssh -vvv -i ~/.ssh/id_ed25519 root@172.16.42.1` ; la clé publique doit avoir été choisie à l'étape 4. |
+| SSH refusé (`Permission denied`) | Vérifier la clé : `ssh -vvv -i ~/.ssh/id_ed25519 root@172.16.42.1` ; la clé publique doit avoir été fournie à l'étape 5. |
 | `Host key verification failed` | La carte a été réinstallée : `ssh-keygen -R 172.16.42.1` puis reconnecter. |
 | `apk` : erreur TLS ou certificat | L'heure est fausse : attendre le service `a71-clock` ou lancer `ntpd -q -n -p 162.159.200.1`. |
 | Carte non détectée par l'assistant | Elle est peut-être montée automatiquement : `sudo umount /dev/sdX*`, puis relancer. |
 | « périphérique non amovible (RM=0) » | Utiliser un lecteur USB, ou vérifier `lsblk -o NAME,RM,TRAN,SIZE,MODEL`. Ne jamais forcer un disque système. |
-| Après un `git pull`, `dist/` a changé | Revérifier `sha256sum -c dist/SHA256SUMS`. |
+| `busybox-suid` / `depmod` absent | `./scripts/host-deps.sh install` (ou `--local`), puis relancer le build. |
 
 Dépannage complet : [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 

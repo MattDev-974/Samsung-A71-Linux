@@ -1,0 +1,393 @@
+#!/usr/bin/env bash
+# shellcheck shell=bash
+#
+# a71-disk-install.sh - installateur SD du chemin U-Boot/sdboot.
+#
+# Ecrit work/sdcard/a71-sd.img sur une carte amovible, applique la
+# configuration (nom d'hote, fuseau, cle SSH root), etend A71ROOT a toute la
+# carte, puis peut flasher U-Boot sdboot sur la partition BOOT du telephone.
+#
+#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX
+#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX --hostname a71 \
+#        --timezone Europe/Paris --ssh-key ~/.ssh/id_ed25519.pub
+#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX --flash-sdboot
+#   ./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
+#
+# La carte est TOTALEMENT effacee. Le script refuse un disque non amovible,
+# le disque systeme, une partition montee ou un swap.
+#
+# Codes : 0 ok, 2 usage, 3 garde/entree, 4 image/hash, 5 ecriture,
+#         6 configuration, 7 flash.
+
+set -Eeuo pipefail
+
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+PROG=$(basename "$0")
+
+# shellcheck source=scripts/lib/disk-guard.sh
+. "$SCRIPT_DIR/lib/disk-guard.sh"
+
+EXIT_OK=0
+EXIT_USAGE=2
+EXIT_GUARD=3
+EXIT_IMAGE=4
+EXIT_WRITE=5
+EXIT_CONFIG=6
+EXIT_FLASH=7
+
+say() { printf '%s: %s\n' "$PROG" "$*" >&2; }
+usage_error() { say "$1"; printf 'Utilise --help.\n' >&2; exit "$EXIT_USAGE"; }
+die_code() { local c=$1; shift; say "$*"; exit "$c"; }
+
+usage() {
+    cat <<EOF
+$PROG - installer A71ROOT 3.22.8 sur une carte SD (U-Boot/sdboot)
+
+Usage
+  sudo $PROG --device DEV [options]
+  $PROG --device DEV --dry-run
+
+Options
+  --device DEV          carte SD (ex. /dev/sde) ; obligatoire
+  --image FILE          image disque (defaut work/sdcard/a71-sd.img)
+  --hostname NAME       nom d'hote (defaut a71)
+  --timezone TZ         fuseau (defaut UTC, ex. Europe/Paris)
+  --ssh-key FILE        cle publique root (defaut ~/.ssh/id_ed25519.pub)
+  --root-password       demander un mot de passe root (console)
+  --password-auth       autoriser SSH par mot de passe (deconseille)
+  --no-expand           ne pas etendre A71ROOT a toute la carte
+  --flash-sdboot        flasher out/uboot/sdboot/... sur BOOT (heimdall)
+  --uboot-image FILE    image U-Boot a flasher
+  --verify-only         verifications seules, aucune ecriture
+  --dry-run             affiche les operations, aucune ecriture
+  --yes                 ne pas redemander le chemin du peripherique
+  -h, --help
+
+Le telephone doit etre en Download mode pour --flash-sdboot.
+EOF
+}
+
+pick_disk() {
+    local -a rows=()
+    local line
+    while IFS= read -r line; do
+        rows+=("$line")
+    done < <(lsblk -dn -P -o NAME,RM,TRAN,SIZE,MODEL 2>/dev/null |
+        awk -F'"' '$4==1 {printf "/dev/%s\t%s\t%s\t%s\n", $2, $8, $6, $10}')
+    [ "${#rows[@]}" -gt 0 ] || die_code "$EXIT_GUARD" "aucun disque amovible detecte"
+    printf 'Cartes/disques amovibles :\n' >&2
+    local i dev
+    for i in "${!rows[@]}"; do
+        printf '  %d) %s\n' "$((i + 1))" "${rows[$i]}" >&2
+    done
+    printf 'Numero : ' >&2
+    local n
+    IFS= read -r n || die_code "$EXIT_GUARD" "choix impossible"
+    case "$n" in '' | *[!0-9]*) die_code "$EXIT_GUARD" "choix invalide : $n" ;; esac
+    if [ "$n" -lt 1 ] || [ "$n" -gt "${#rows[@]}" ]; then
+        die_code "$EXIT_GUARD" "choix hors liste : $n"
+    fi
+    dev=$(printf '%s' "${rows[$((n - 1))]}" | cut -f1)
+    printf '%s\n' "$dev"
+}
+
+part_dev() {
+    case "$1" in
+        /dev/mmcblk* | /dev/nvme*n* | /dev/loop*) printf '%sp1\n' "$1" ;;
+        *) printf '%s1\n' "$1" ;;
+    esac
+}
+
+first_existing() {
+    local c
+    for c in "$@"; do
+        [ -f "$c" ] && { printf '%s\n' "$c"; return 0; }
+    done
+    printf '%s\n' "$1"
+}
+
+IMAGE=""
+DEVICE=""
+HOSTNAME=a71
+TIMEZONE=UTC
+SSH_KEY=${A71_SSH_KEY:-$HOME/.ssh/id_ed25519.pub}
+ROOT_PASSWORD=""
+PASSWORD_AUTH=0
+EXPAND=1
+FLASH_SDBOOT=0
+UBOOT_IMAGE=""
+VERIFY_ONLY=0
+DRY_RUN=0
+ASSUME_YES=0
+SEEN=" "
+mark_opt() { case "$SEEN" in *" $1 "*) usage_error "option repetee : --$1" ;; esac; SEEN="$SEEN$1 "; }
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -h | --help) usage; exit "$EXIT_OK" ;;
+        --device) mark_opt device; [ $# -ge 2 ] || usage_error "--device attend un chemin"; DEVICE=$2; shift ;;
+        --image) mark_opt image; [ $# -ge 2 ] || usage_error "--image attend un fichier"; IMAGE=$2; shift ;;
+        --hostname) mark_opt hostname; [ $# -ge 2 ] || usage_error "--hostname attend un nom"; HOSTNAME=$2; shift ;;
+        --timezone) mark_opt timezone; [ $# -ge 2 ] || usage_error "--timezone attend un fuseau"; TIMEZONE=$2; shift ;;
+        --ssh-key) mark_opt ssh-key; [ $# -ge 2 ] || usage_error "--ssh-key attend un fichier"; SSH_KEY=$2; shift ;;
+        --root-password) mark_opt root-password; ROOT_PASSWORD=1 ;;
+        --password-auth) mark_opt password-auth; PASSWORD_AUTH=1 ;;
+        --no-expand) mark_opt no-expand; EXPAND=0 ;;
+        --flash-sdboot) mark_opt flash-sdboot; FLASH_SDBOOT=1 ;;
+        --uboot-image) mark_opt uboot-image; [ $# -ge 2 ] || usage_error "--uboot-image attend un fichier"; UBOOT_IMAGE=$2; shift ;;
+        --verify-only) mark_opt verify-only; VERIFY_ONLY=1 ;;
+        --dry-run) mark_opt dry-run; DRY_RUN=1 ;;
+        --yes) mark_opt yes; ASSUME_YES=1 ;;
+        -*) usage_error "option inconnue : $1" ;;
+        *) usage_error "argument inattendu : $1" ;;
+    esac
+    shift
+done
+
+[ -n "$DEVICE" ] || {
+    if [ -t 0 ]; then
+        DEVICE=$(pick_disk)
+    else
+        usage_error "--device est obligatoire"
+    fi
+}
+case "$DEVICE" in /*) ;; *) usage_error "--device doit etre un chemin absolu" ;; esac
+
+IMAGE=${IMAGE:-$(first_existing \
+    "$REPO_ROOT/work/sdcard/a71-sd.img" \
+    "$REPO_ROOT/out/a71-sd.img" \
+    "$REPO_ROOT/dist/a71-sd.img")}
+[ -f "$IMAGE" ] || die_code "$EXIT_IMAGE" "image absente : $IMAGE (lance scripts/build-all.sh)"
+[ ! -L "$IMAGE" ] || die_code "$EXIT_IMAGE" "image est un lien symbolique : $IMAGE"
+sfdisk -d "$IMAGE" >/dev/null 2>&1 ||
+    die_code "$EXIT_IMAGE" "image sans table de partition valide : $IMAGE"
+
+case "$HOSTNAME" in
+    '' | *[!A-Za-z0-9.-]*) die_code "$EXIT_USAGE" "nom d'hote invalide : $HOSTNAME" ;;
+    -* | *-) die_code "$EXIT_USAGE" "nom d'hote invalide : $HOSTNAME" ;;
+esac
+case "$TIMEZONE" in
+    '' | *..* | /*) die_code "$EXIT_USAGE" "fuseau invalide : $TIMEZONE" ;;
+esac
+
+if [ "$DRY_RUN" = 1 ]; then
+    export A71_DRY_RUN=1
+fi
+
+# --- image / hash ---------------------------------------------------------
+IMAGE_SHA=$(sha256sum "$IMAGE" | awk '{print $1}')
+if [ -f "$IMAGE.sha256" ]; then
+    EXPECTED_SHA=$(awk 'NR==1 {print $1}' "$IMAGE.sha256")
+    [ "$IMAGE_SHA" = "$EXPECTED_SHA" ] ||
+        die_code "$EXIT_IMAGE" "SHA-256 de l'image different : $IMAGE_SHA != $EXPECTED_SHA"
+    say "image verifiee : $(basename "$IMAGE") ($IMAGE_SHA)"
+else
+    say "image sans manifeste .sha256 : $IMAGE ($IMAGE_SHA)"
+fi
+
+# --- garde-fous disque ----------------------------------------------------
+a71_dg_require_tools lsblk findmnt mount umount mkfs.ext4 e2fsck resize2fs sfdisk blockdev dd sha256sum
+a71_dg_guard_disk "$DEVICE"
+a71_dg_summary "$DEVICE"
+PART=$(part_dev "$DEVICE")
+
+if [ "$VERIFY_ONLY" = 1 ]; then
+    say "verification OK : image et cible valides, aucune ecriture"
+    exit "$EXIT_OK"
+fi
+
+need_root() { [ "$(id -u)" = 0 ] || die_code "$EXIT_WRITE" "root requis (relance avec sudo)"; }
+warn_root() { [ "$(id -u)" = 0 ] || die_code "$EXIT_WRITE" "root requis pour ecrire la carte (relance avec sudo)"; }
+
+printf '\nPlan :\n' >&2
+printf '  image   : %s (%s)\n' "$IMAGE" "$IMAGE_SHA" >&2
+printf '  cible   : %s\n' "$DEVICE" >&2
+printf '  racine  : %s\n' "$PART" >&2
+printf '  hote    : %s\n' "$HOSTNAME" >&2
+printf '  fuseau  : %s\n' "$TIMEZONE" >&2
+printf '  etendre : %s\n' "$([ "$EXPAND" = 1 ] && echo oui || echo non)" >&2
+printf '  flash   : %s\n' "$([ "$FLASH_SDBOOT" = 1 ] && echo oui || echo non)" >&2
+if [ "$DRY_RUN" = 1 ]; then
+    printf '\n[dry-run] aucune ecriture.\n' >&2
+fi
+
+if [ "$DRY_RUN" != 1 ] && [ "$ASSUME_YES" != 1 ]; then
+    warn_root
+    a71_dg_confirm "$DEVICE"
+fi
+
+# --- ecriture -------------------------------------------------------------
+if [ "$DRY_RUN" != 1 ]; then
+    need_root
+fi
+a71_dg_echo "dd if=$IMAGE of=$DEVICE bs=4M conv=fsync status=progress"
+if [ "$DRY_RUN" != 1 ]; then
+    dd if="$IMAGE" of="$DEVICE" bs=4M conv=fsync status=progress ||
+        die_code "$EXIT_WRITE" "ecriture dd echouee"
+    sync
+fi
+
+reread_partitions() {
+    partprobe "$DEVICE" >/dev/null 2>&1 || true
+    blockdev --rereadpt "$DEVICE" >/dev/null 2>&1 || true
+    sleep 1
+    local i
+    for i in $(seq 1 30); do
+        [ -b "$PART" ] && return 0
+        sleep 1
+    done
+    return 1
+}
+
+a71_dg_echo "partprobe $DEVICE / attente de $PART"
+if [ "$DRY_RUN" != 1 ]; then
+    reread_partitions || die_code "$EXIT_WRITE" "partition $PART absente apres ecriture"
+fi
+
+# --- extension a toute la carte ------------------------------------------
+if [ "$EXPAND" = 1 ]; then
+    TOTAL_SECTORS=$(blockdev --getsz "$DEVICE")
+    START_SECTOR=$(sfdisk -d "$DEVICE" | awk -v p="$PART" '
+        $1 == p { for (i = 1; i <= NF; i++) if ($i ~ /^start=/) { gsub(/[^0-9]/, "", $i); print $i; exit } }')
+    [ -n "$START_SECTOR" ] || die_code "$EXIT_WRITE" "secteur de depart de $PART introuvable"
+    NEW_SIZE=$((TOTAL_SECTORS - START_SECTOR))
+    [ "$NEW_SIZE" -gt 0 ] || die_code "$EXIT_WRITE" "taille de partition invalide"
+    a71_dg_echo "sfdisk -N 1 $DEVICE : start=$START_SECTOR size=$NEW_SIZE type=83"
+    if [ "$DRY_RUN" != 1 ]; then
+        printf '%s,%s,83\n' "$START_SECTOR" "$NEW_SIZE" |
+            sfdisk --force --no-reread -N 1 "$DEVICE" >/dev/null ||
+            die_code "$EXIT_WRITE" "redimensionnement de la table impossible"
+        reread_partitions || die_code "$EXIT_WRITE" "partition $PART absente apres extension"
+        # Verifier que le noyau voit la nouvelle taille avant resize2fs.
+        i=0
+        while [ "$i" -lt 30 ]; do
+            [ "$(blockdev --getsz "$PART" 2>/dev/null || echo 0)" = "$NEW_SIZE" ] && break
+            i=$((i + 1))
+            sleep 1
+        done
+        [ "$(blockdev --getsz "$PART" 2>/dev/null || echo 0)" = "$NEW_SIZE" ] ||
+            die_code "$EXIT_WRITE" "le noyau ne voit pas la nouvelle taille de $PART"
+        rc=0
+        e2fsck -f -p "$PART" || rc=$?
+        [ "$rc" -le 1 ] || die_code "$EXIT_WRITE" "e2fsck a echoue (code $rc)"
+        resize2fs "$PART" || die_code "$EXIT_WRITE" "resize2fs a echoue"
+    fi
+fi
+
+# --- configuration du rootfs ---------------------------------------------
+a71_dg_echo "mount -t ext4 $PART <tmp> puis configuration"
+if [ "$DRY_RUN" != 1 ]; then
+    MNT=$(mktemp -d /tmp/a71-sd-mnt-XXXXXXXX) || die_code "$EXIT_CONFIG" "point de montage impossible"
+    # shellcheck disable=SC2317 # appelee par le trap EXIT
+    cleanup_mnt() {
+        umount "$MNT" 2>/dev/null || true
+        rmdir "$MNT" 2>/dev/null || true
+    }
+    trap cleanup_mnt EXIT
+    mount -t ext4 "$PART" "$MNT" || die_code "$EXIT_CONFIG" "montage de $PART impossible"
+
+    [ -f "$MNT/etc/alpine-release" ] || die_code "$EXIT_CONFIG" "rootfs inattendu (alpine-release absent)"
+    [ -f "$MNT/boot/Image-embedded" ] || die_code "$EXIT_CONFIG" "/boot/Image-embedded absent"
+    [ -f "$MNT/boot/a71-headless.dtb" ] || die_code "$EXIT_CONFIG" "/boot/a71-headless.dtb absent"
+
+    printf '%s\n' "$HOSTNAME" >"$MNT/etc/hostname"
+    if ! grep -qE "[[:space:]]$HOSTNAME([[:space:]]|$)" "$MNT/etc/hosts"; then
+        printf '127.0.1.1\t%s\n' "$HOSTNAME" >>"$MNT/etc/hosts"
+    fi
+
+    if [ -e "$MNT/usr/share/zoneinfo/$TIMEZONE" ]; then
+        printf '%s\n' "$TIMEZONE" >"$MNT/etc/timezone"
+        ln -sfn "/usr/share/zoneinfo/$TIMEZONE" "$MNT/etc/localtime"
+    else
+        say "fuseau inconnu dans le rootfs : $TIMEZONE (UTC conserve)"
+    fi
+
+    if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ]; then
+        key=$(tr -d '\r\n' <"$SSH_KEY")
+        case "$key" in
+            ssh-* | ecdsa-* | sk-ssh-* | sk-ecdsa-*) ;;
+            *) die_code "$EXIT_CONFIG" "cle publique invalide : $SSH_KEY" ;;
+        esac
+        mkdir -p "$MNT/root/.ssh"
+        chmod 700 "$MNT/root/.ssh"
+        touch "$MNT/root/.ssh/authorized_keys"
+        grep -qxF "$key" "$MNT/root/.ssh/authorized_keys" ||
+            printf '%s\n' "$key" >>"$MNT/root/.ssh/authorized_keys"
+        chmod 600 "$MNT/root/.ssh/authorized_keys"
+        chown 0:0 "$MNT/root/.ssh" "$MNT/root/.ssh/authorized_keys"
+        say "cle SSH root installee depuis $SSH_KEY"
+    else
+        say "aucune cle SSH fournie : SSH par cle restera inutilisable"
+    fi
+
+    if [ "$ROOT_PASSWORD" = 1 ]; then
+        command -v openssl >/dev/null 2>&1 || die_code "$EXIT_CONFIG" "openssl requis pour le mot de passe"
+        printf 'Mot de passe root : ' >&2
+        IFS= read -rs ROOTPASS || die_code "$EXIT_CONFIG" "lecture du mot de passe impossible"
+        printf '\n' >&2
+        [ -n "$ROOTPASS" ] || die_code "$EXIT_CONFIG" "mot de passe vide refuse"
+        hash=$(printf '%s\n' "$ROOTPASS" | openssl passwd -6 -stdin)
+        awk -v h="$hash" 'BEGIN{FS=OFS=":"} $1=="root"{$2=h} {print}' \
+            "$MNT/etc/shadow" >"$MNT/etc/shadow.new"
+        mv "$MNT/etc/shadow.new" "$MNT/etc/shadow"
+        chmod 600 "$MNT/etc/shadow"
+        unset ROOTPASS
+    fi
+    if [ "$PASSWORD_AUTH" = 1 ]; then
+        sed -i 's/^PasswordAuthentication no/PasswordAuthentication yes/' \
+            "$MNT/etc/ssh/sshd_config" 2>/dev/null || true
+    fi
+
+    ln -sfn /etc/init.d/sshd "$MNT/etc/runlevels/default/sshd"
+
+    {
+        printf 'mode=disk-image\n'
+        printf 'image=%s\n' "$(basename "$IMAGE")"
+        printf 'image_sha256=%s\n' "$IMAGE_SHA"
+        printf 'device=%s\n' "$DEVICE"
+        printf 'hostname=%s\n' "$HOSTNAME"
+        printf 'date=%s\n' "$(date -Is)"
+    } >"$MNT/etc/a71-install"
+    chmod 644 "$MNT/etc/a71-install"
+
+    sync
+    umount "$MNT" || die_code "$EXIT_CONFIG" "demontage impossible"
+    rmdir "$MNT"
+    trap - EXIT
+    say "configuration appliquee : $HOSTNAME / $TIMEZONE"
+fi
+
+# --- flash U-Boot sdboot --------------------------------------------------
+if [ "$FLASH_SDBOOT" = 1 ]; then
+    UBOOT_IMAGE=${UBOOT_IMAGE:-$(first_existing \
+        "$REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img" \
+        "$REPO_ROOT/dist/boot-uboot-sdboot.img")}
+    [ -f "$UBOOT_IMAGE" ] || die_code "$EXIT_FLASH" "image U-Boot absente : $UBOOT_IMAGE"
+    HEIMDALL=$(command -v heimdall 2>/dev/null || first_existing "$REPO_ROOT/dist/heimdall")
+    [ -x "$HEIMDALL" ] || die_code "$EXIT_FLASH" "heimdall introuvable"
+    say "U-Boot sdboot : $UBOOT_IMAGE"
+    a71_dg_echo "heimdall flash --BOOT $UBOOT_IMAGE"
+    if [ "$DRY_RUN" != 1 ]; then
+        need_root
+        say "branche le telephone en Download mode (Volume Haut + Bas + USB)"
+        i=0
+        while [ "$i" -lt 60 ]; do
+            if lsusb 2>/dev/null | grep -q '04e8:685d'; then
+                break
+            fi
+            i=$((i + 5))
+            sleep 5
+        done
+        lsusb 2>/dev/null | grep -q '04e8:685d' ||
+            die_code "$EXIT_FLASH" "telephone non detecte en Download mode"
+        a71_dg_confirm "FLASH $UBOOT_IMAGE"
+        "$HEIMDALL" flash --BOOT "$UBOOT_IMAGE" ||
+            die_code "$EXIT_FLASH" "heimdall a echoue"
+    fi
+fi
+
+say "installation terminee sur $DEVICE"
+say "boot a froid : SD inseree, USB debranche au demarrage"
+say "console : /dev/ttyACM0 115200, SSH : ssh root@172.16.42.1"
+exit "$EXIT_OK"

@@ -1,19 +1,22 @@
-# Démarrage rapide (utilisateur standard)
+# Démarrage rapide (U-Boot / sdboot)
 
-Installer Linux sur un Galaxy A71 (SM-A715F) depuis un PC Linux, sans rien
-compiler.
+Installer Alpine Linux 3.22.8 sur un Galaxy A71 (SM-A715F) depuis un PC Linux,
+avec **U-Boot comme chargeur de disque** : la carte SD contient une partition
+`A71ROOT` ext4 avec `/boot/Image-embedded` et `/boot/a71-headless.dtb`.
 
-**Temps** : ~30 min. **À savoir** : la carte SD sera effacée, et le
-téléphone ne démarrera plus sous Android tant que la partition `BOOT` contient
-Linux (l'opération est réversible en reflashant un `boot.img` Android).
+**Temps** : ~10 min avec une image déjà construite, ~30–60 min pour tout
+recompiler (noyau + U-Boot + rootfs). **À savoir** : la carte SD sera
+entièrement effacée, et `BOOT` sera remplacé par U-Boot. Android reste intact
+sur `USERDATA`.
 
 ## Prérequis
 
-- un PC sous Linux (Debian/Ubuntu, Fedora, Arch…) ;
+- un PC Linux (Debian/Ubuntu, Fedora, Arch…) ;
 - un câble USB **de données** ;
 - une carte microSD **16 Go minimum** (elle sera entièrement effacée) ;
-- le téléphone avec le bootloader déverrouillé (`verifiedbootstate=orange`) ;
-- ~2 Go d'espace libre sur le PC.
+- le bootloader déverrouillé (`verifiedbootstate=orange`) ;
+- `heimdall` (fourni dans `dist/heimdall` ou paquet `heimdall-flash`) ;
+- ~15 Go d'espace libre pour les sources et les builds.
 
 ## 1. Récupérer le projet
 
@@ -22,142 +25,157 @@ git clone https://github.com/MattDev-974/Samsung-A71-Linux
 cd Samsung-A71-Linux
 ```
 
-Les fichiers prêts à l'emploi sont dans `dist/` :
+## 2. Dépendances hôte
 
-| Fichier | Rôle |
+```bash
+./scripts/host-deps.sh check
+sudo ./scripts/host-deps.sh install
+# sans root (Debian/Ubuntu), pour fdisk/sfdisk et kmod/depmod :
+./scripts/host-deps.sh install --local
+```
+
+## 3. Construire l'image SD
+
+```bash
+./scripts/build-all.sh
+```
+
+L'orchestrateur enchaîne : sources épinglées, toolchain, minirootfs aarch64,
+bootstrap apk x86_64, noyau + modules, rootfs fonctionnel, initramfs intégré,
+DTB headless, U-Boot sdboot, image ext4 et image SD.
+
+Sorties :
+
+```text
+work/sdcard/A71ROOT.ext4
+work/sdcard/a71-sd.img
+out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
+```
+
+Reprendre ou forcer une étape :
+
+```bash
+./scripts/build-all.sh --from rootfs
+./scripts/build-all.sh --only sd --force
+./scripts/build-all.sh --force
+```
+
+## 4. Repérer la carte SD
+
+```bash
+lsblk -o NAME,RM,TRAN,SIZE,MODEL
+```
+
+La carte doit être un **disque amovible** (`RM=1`, `TRAN=usb`). Ne jamais
+prendre un disque système.
+
+## 5. Installer sur la carte
+
+Vérification à blanc :
+
+```bash
+./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
+```
+
+Installation réelle (la carte est effacée) :
+
+```bash
+sudo ./scripts/a71-disk-install.sh --device /dev/sdX \
+    --hostname a71 \
+    --timezone Indian/Reunion \
+    --ssh-key ~/.ssh/id_ed25519.pub
+```
+
+L'installateur écrit l'image MBR, étend `A71ROOT` à toute la carte, applique
+le nom d'hôte, le fuseau et la clé publique root.
+
+Options :
+
+| Option | Effet |
 |---|---|
-| `dist/boot.img` | noyau Linux 6.18 + chargeur + initramfs (partition `BOOT`) |
-| `dist/a71-base.tar.gz` | base Alpine reproductible (OpenRC, apk, SSH, réseau USB, NTP, modules) |
-| `dist/heimdall` | outil de flash (déjà patché pour ce modèle) |
-| `dist/SHA256SUMS` | empreintes |
+| `--no-expand` | garder la partition de 1 Gio |
+| `--verify-only` | vérifier image + carte sans écrire |
+| `--root-password` | demander un mot de passe root (console) |
+| `--password-auth` | autoriser SSH par mot de passe (déconseillé) |
+| `--flash-sdboot` | flasher U-Boot après l'installation |
+| `--uboot-image FILE` | autre image U-Boot |
+| `--yes` | ne pas redemander le chemin du périphérique |
 
-Vérifier :
+Alternative interactive : `sudo ./scripts/a71-assistant.sh install`.
 
-```bash
-cd dist && sha256sum -c SHA256SUMS && cd ..
-```
+## 6. Flasher U-Boot sdboot
 
-## 2. Installer heimdall
-
-Le binaire fourni suffit :
-
-```bash
-chmod +x dist/heimdall
-sudo cp dist/heimdall /usr/local/bin/heimdall
-```
-
-(ou `sudo apt install heimdall-flash` sur Debian/Ubuntu)
-
-## 3. Configurer et installer (une seule étape)
-
-L'image de base est déjà un Alpine complet : OpenRC, `apk`, SSH, réseau USB,
-horloge NTP, `tzdata`, `nano`, `htop`, `curl`, `btop`. L'assistant ne fait que
-de la **configuration** : aucun paquet à installer au démarrage.
-
-Brancher la carte SD au PC, repérer son périphérique :
-
-```bash
-lsblk            # la carte apparaît en /dev/sdX (taille ~29G)
-```
-
-Lancer l'assistant :
-
-```bash
-sudo ./scripts/a71-setup.sh
-```
-
-Réponses conseillées :
-
-| Question | Réponse |
-|---|---|
-| Nom d'hôte | `a71` |
-| Fuseau horaire | `Indian/Reunion` (ou `UTC`) |
-| Serveur SSH | `1` (OpenSSH) |
-| Authentification SSH | `1` (clé publique) |
-| Clé publique | laisser `~/.ssh/id_ed25519.pub` |
-| Connexion root | `1` (par clé uniquement) |
-| Mot de passe root | vide (ou un mot de passe pour le login console) |
-| Utilisateur normal | vide (ou ton prénom, il aura `sudo`) |
-| Paquets supplémentaires | vide (nano, htop, curl, btop sont déjà présents) |
-| Cible | `1` (carte SD) puis `/dev/sdX` |
-
-**Attention** : la carte est formatée en ext4 et le système est copié dessus.
-Si tu n'as pas de clé SSH, l'assistant te propose un mot de passe : choisis
-alors l'authentification par mot de passe.
-
-Au bout de quelques dizaines de secondes, la carte contient un système
-complet et **déjà configuré**.
-
-## 4. Passer le téléphone en Download mode
+Si tu n'as pas utilisé `--flash-sdboot` :
 
 1. Éteindre le téléphone (Power 20 s).
-2. Maintenir **Volume Haut + Volume Bas** et brancher le câble USB.
-3. L'écran affiche un avertissement puis le mode Download.
-
-Vérifier :
-
-```bash
-lsusb | grep 04e8:685d
-```
-
-## 5. Flasher le noyau
+2. Maintenir **Volume Haut + Volume Bas** et brancher l'USB.
+3. Vérifier `lsusb | grep 04e8:685d`.
+4. Flasher :
 
 ```bash
-sudo ./scripts/a71-install.sh boot
+sudo ./scripts/flash-uboot.sh
 ```
 
-Le script attend le Download mode et écrit `dist/boot.img` sur la partition
-`BOOT`.
+Seule la partition `BOOT` est écrite.
 
-## 6. Premier démarrage
+## 7. Premier démarrage
 
-1. Débrancher le câble.
-2. Maintenir **Power 20 s**.
-3. Rebrancher le câble au PC et attendre ~60 s.
+1. Insérer la carte SD.
+2. Débrancher l'USB.
+3. Démarrer.
 
-Le téléphone démarre sur la carte SD : OpenRC affiche la séquence de boot,
-puis `login:` sur l'écran (si l'écran fonctionne). **Rien d'autre à faire** :
-l'utilisateur, le SSH et le réseau sont déjà configurés.
+U-Boot attend 3 s puis charge `/boot/Image-embedded` et
+`/boot/a71-headless.dtb`. L'écran reste noir (DTB headless, normal). Si la SD
+manque, U-Boot retombe en fastboot.
 
-## 7. Se connecter
+Rebrancher l'USB au PC :
+
+- `/dev/ttyACM0` : console root (`a71-console`) ;
+- `usb0` : `172.16.42.1/24` (RNDIS + DHCP) ;
+- `usb1` : `172.16.43.1/24` (ECM).
+
+## 8. Se connecter
 
 ```bash
-ssh root@172.16.42.1
+screen /dev/ttyACM0 115200
+ssh -i ~/.ssh/id_ed25519 root@172.16.42.1
 ```
 
-Sans clé (mot de passe choisi à l'étape 3), ssh demande le mot de passe.
-
-Pour donner Internet au téléphone (partage de la connexion du PC) :
+Internet via le PC :
 
 ```bash
-sudo ./scripts/host-nat.sh enp48s0f4u1     # interface USB côté PC
+sudo ./scripts/host-nat.sh usb0
 ```
 
-Puis, sur le téléphone :
+Puis sur le téléphone :
 
 ```bash
-apk update && apk add nano htop
+apk update && apk add nano htop curl
 ```
 
-## 8. Si ça ne démarre pas
+## Revenir à Android
 
-Voir [TROUBLESHOOTING.md](TROUBLESHOOTING.md) pour la liste complète des pannes
-connues. Les réflexes :
+1. Récupérer un `boot.img` d'origine pour SM-A715F.
+2. Passer en Download mode.
+3. Flasher :
+
+```bash
+sudo heimdall flash --BOOT /chemin/vers/boot-android.img
+```
+
+4. Retirer la carte SD et redémarrer.
+
+`USERDATA` n'est pas modifié par l'installation sur carte SD.
+
+## Si ça ne démarre pas
 
 | Symptôme | Piste |
 |---|---|
-| retour immédiat en Download mode | `BOOT` mal flashé → refaire l'étape 5 |
-| écran noir, pas de réseau | attendre 90 s (carte lente) ou vérifier `lsusb` |
-| pas de `172.16.42.x` sur le PC | `ip -br addr`, rebrancher le câble |
-| SSH refusé | `ssh -i ~/.ssh/id_ed25519 root@172.16.42.1` |
+| Retour immédiat en Download mode | `BOOT` mal flashé → `sudo ./scripts/flash-uboot.sh` |
+| Écran noir, pas d'USB | attendre 90 s, vérifier `lsusb | grep 1d6b` |
+| Pas de `/dev/ttyACM0` | vérifier `usb0`/`usb1` sur le PC, rebrancher |
+| Pas d'adresse `172.16.42.x` | DHCP du téléphone : `ip addr` côté PC, rebrancher |
+| SSH refusé | clé absente de `/root/.ssh/authorized_keys` ; utiliser la console ACM |
+| `rc-service: not found` | tu es dans l'initramfs de test, pas dans le rootfs |
 
-## Revenir en arrière
-
-```bash
-# récupérer un boot.img d'origine (LineageOS ou stock) puis
-sudo ./scripts/a71-install.sh boot        # avec A71_BOOT=/chemin/boot.img
-```
-
-Les données Android (`USERDATA`) ne sont pas touchées par cette installation :
-elles restent sur la partition `userdata`, simplement inaccessibles tant que
-Linux occupe `BOOT`.
+Dépannage complet : [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

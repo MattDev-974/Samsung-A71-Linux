@@ -292,3 +292,33 @@ Test : `fastboot boot`, puis `lsusb | grep 1d6b:0104` et
 - Paquet pmaports du porteur (`git.web.home.dark-link.info`, inaccessible).
 - Noyau minimal (fbcon + initramfs + USB uniquement).
 - Lecture fiable de ramoops/pstore.
+
+## 2026-12-17 — Rootfs 3.22.8 validé sur appareil (U-Boot sdboot)
+
+Boot à froid depuis la carte SD, U-Boot `sdboot`, DTB headless (écran noir
+normal). Résultat dans la console ACM :
+
+```text
+/etc/alpine-release = 3.22.8
+rc-service a71-usb status = started
+usb0  172.16.42.1/24  UP
+usb1  172.16.43.1/24  UP
+default via 172.16.42.132 dev usb0
+```
+
+La console root est fournie par `a71-console` sur `/dev/ttyGS0`. Le défaut
+précédent (UDC présent, aucun USB) venait des scripts en 0644 ; les modes
+0755 sont maintenant appliqués dans la politique, le rootfs et l'image
+(`debugfs stat` le confirme).
+
+Installation validée par le nouveau chemin :
+
+```text
+scripts/build-all.sh              # noyau + U-Boot + rootfs + ext4 + SD
+scripts/a71-disk-install.sh       # écriture, extension, config, flash
+scripts/flash-uboot.sh            # U-Boot sdboot sur BOOT
+scripts/a71-assistant.sh          # menu équivalent
+```
+
+Restant à valider sur une **autre** carte : `--no-expand`, `--root-password`,
+`--flash-sdboot` en une seule passe, et le rollback Android.

@@ -43,7 +43,9 @@ au headless.
 | Variante headless | **prête** (`boot-linux-headless-test.img`) |
 | Noyau config dist | **construit** (écran + PHY USB en dur) |
 | Rootfs 3.22.8 + image SD | **reconstruits, modes 0755** (`work/sdcard/a71-sd.img`) |
-| Écriture SD + boot à froid | **à refaire avec l'image corrigée** |
+| Boot à froid sdboot | **validé** (ACM + usb0/usb1) |
+| Installateur SD générique | **ajouté** (`a71-disk-install.sh`) |
+| Build depuis zéro | **orchestrateur** (`build-all.sh`) |
 | Images display/headless-dist | **prêtes**, test appareil à faire |
 | Panic rootfs | **initramfs corrigé** : scan de tous les `mmcblk*` |
 | Kernel + initramfs intégré | **construit** (`out/Image-embedded`) |

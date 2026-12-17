@@ -67,6 +67,7 @@ Règles :
 | D-030 | Noyau config dist : écran + PHY USB en dur | [V] [N] |
 | D-031 | Rootfs 3.22.8 + image SD reproductibles | [V] [N] |
 | D-032 | Scripts overlay du rootfs en 0644 : gadget muet | [V] |
+| D-033 | Installateur SD générique + build orchestré | [V] [N] |
 
 ---
 
@@ -639,6 +640,43 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+
+## D-033 — Installateur SD générique + build orchestré
+
+**Confiance : [V]** pour la chaîne construite et le boot validé ; **[N]** pour
+les variantes non testées (`--no-expand`, `--root-password`, flash en une
+passe).
+
+Le chemin U-Boot/sdboot remplace `a71-setup.sh`/`a71-install.sh` (uniLoader)
+par :
+
+```text
+scripts/host-deps.sh            dépendances hôte (apt/dnf/pacman, --local)
+scripts/build-all.sh            fetch → toolchain → noyau → rootfs → SD
+scripts/a71-disk-install.sh     écriture, extension, config, flash
+scripts/flash-uboot.sh          U-Boot sdboot sur BOOT
+scripts/a71-assistant.sh        menu build/install/flash
+```
+
+`a71-disk-install.sh` reprend les garde-fous de `lib/disk-guard.sh` :
+périphérique amovible, non monté, hors disque système, confirmation exacte.
+Après écriture, il étend la partition 1 à toute la carte (`sfdisk` +
+`resize2fs`), applique `/etc/hostname`, `/etc/hosts`, `/etc/timezone`,
+`/etc/localtime`, `/root/.ssh/authorized_keys`, puis peut flasher
+`out/uboot/sdboot/...` avec heimdall.
+
+`build-all.sh` orchestre les scripts existants sans les réécrire :
+`fetch-sources.sh`, `prepare-toolchain.sh`, `prepare-rootfs.sh`,
+`prepare-apk-bootstrap.sh`, `kernel-build.sh`, `integrate-kernel-modules.sh`,
+`build-rootfs-functional.sh`, `build-initramfs.sh`, `build-kernel.sh`,
+`make-headless-dtb.py`, `build-uboot.sh`, `finalize-rootfs-boot.sh`,
+`build-rootfs-image.sh`, `build-sd-image.sh`.
+
+`make-headless-dtb.py` supprime l'étape manuelle de patch du DTB : il désactive
+framebuffer/GPU, déclare les deux banques mémoire, limite la SD à
+`max-frequency = <50 MHz>` sans 1.8 V, et force le DWC3 en peripheral/USB2.
+Le DTB produit est vérifié après recompilation.
 
 ## D-032 — Scripts overlay du rootfs en 0644 : gadget muet
 

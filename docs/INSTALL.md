@@ -1,3 +1,10 @@
+> **Nouveau chemin U-Boot/sdboot (2026-12-17).** L'installation actuelle
+> utilise une image disque (`work/sdcard/a71-sd.img`), U-Boot `sdboot` sur
+> `BOOT`, et `scripts/a71-disk-install.sh` pour écrire/configurer la carte.
+> Voir [README](../README.md) et [QUICKSTART](QUICKSTART.md). Les sections
+> ci-dessous décrivent le chemin uniLoader historique, conservé dans le tag
+> `archive/uniloader-2026-12-17`.
+
 # Assistant d'installation (`scripts/a71-setup.sh`)
 
 Tout est préparé **sur le PC** : la base (`dist/a71-base.tar.gz`) est un Alpine
