@@ -57,6 +57,11 @@ kernel_config:
   pmaports_path: device/testing/linux-postmarketos-qcom-sm7150/config-postmarketos-qcom-sm7150.aarch64
   vendored_file: configs/upstream/pmaports-sm7150.config
   vendored_sha256: bdc559602cf689d0f600d69b00ceb67f2d81605ac4893384468f9e15673ca523
+  # Config connue bonne pour le chemin U-Boot : ecran + USB/PHY en dur.
+  # Extraite du noyau de dist/boot.img (6.18.0-rc1-a71+).
+  a71_file: configs/a71-kernel.config
+  a71_sha256: cb2c9cb756f97935919b5bc364514e6907ee3f3e403d786d1a6d51f8fb58aff8
+  a71_status: known_good_dist_config
   vendored_size: 219110
   provenance_file: configs/upstream/pmaports-sm7150.provenance
   overlay_file: configs/a71-extra.config
@@ -115,6 +120,16 @@ toolchain:
   glibc: 2.39-74-g198632a05f6c7b9ab67d3331d8caace9ceabb685
   linux_headers: 4.19.315
   mode: project_managed
+
+# U-Boot : chargeur de disque. Les sources amont ne sont pas vendorees ;
+# scripts/fetch-sources.sh les clone au commit epingle dans build/uboot-src.
+uboot:
+  repository: https://github.com/u-boot/u-boot
+  commit: 496cb67596cf83a0c75a9ccf138c6fb4069c730f
+  version: 2027.01-rc4
+  config: qcom_defconfig + board/qualcomm/qcom-phone.config + configs/a71.config
+  integrations: uboot/configs, uboot/dts, uboot/env, uboot/patches
+  validation_status: provisional
 
 # Chargeur : PR 130 « board: Add support for Samsung Galaxy A71 », FUSIONNEE.
 # Reference epinglee = commit de fusion (atteignable depuis master), la tete de

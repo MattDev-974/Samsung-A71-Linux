@@ -26,8 +26,10 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 # shellcheck source=scripts/common.sh
 . "$ROOT/scripts/common.sh"
 
-UBOOT_REPO=${UBOOT_REPO:-https://github.com/u-boot/u-boot}
-UBOOT_COMMIT=${UBOOT_COMMIT:-496cb67596cf83a0c75a9ccf138c6fb4069c730f}
+UBOOT_REPO=${UBOOT_REPO:-$(manifest_get "$MANIFEST" uboot.repository 2>/dev/null || true)}
+[ -n "$UBOOT_REPO" ] || UBOOT_REPO=https://github.com/u-boot/u-boot
+UBOOT_COMMIT=${UBOOT_COMMIT:-$(manifest_get "$MANIFEST" uboot.commit 2>/dev/null || true)}
+[ -n "$UBOOT_COMMIT" ] || UBOOT_COMMIT=496cb67596cf83a0c75a9ccf138c6fb4069c730f
 LINUX_COMMIT=$(manifest_get "$MANIFEST" kernel.commit) || die "manifeste : kernel.commit absente"
 is_todo_value "$LINUX_COMMIT" && die "manifeste : kernel.commit non résolue"
 

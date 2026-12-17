@@ -444,3 +444,39 @@ Les outils de contrat boot sont en lecture seule :
 Aucun `work/input/stock-boot.img` n'étant fourni, l'état actuel est
 `BLOCKED_MISSING_STOCK_BOOT` ; voir `work/boot/NEEDED-FROM-USER.md`. Aucun
 `boot.img` n'est déclaré flashable.
+
+## 9. Config A71 connue bonne (chemin U-Boot)
+
+Depuis le passage à U-Boot, la config par défaut est
+`configs/a71-kernel.config` :
+
+```text
+8675 lignes, SHA-256 cb2c9cb756f97935919b5bc364514e6907ee3f3e403d786d1a6d51f8fb58aff8
+extraite du noyau 6.18.0-rc1-a71+ de dist/boot.img
+```
+
+Elle correspond au noyau qui affichait l'écran et exposait l'UDC, et elle
+construit en dur les pilotes que le rootfs ne fournit pas en modules
+(seulement 14 modules, aucun USB/PHY/Type-C) :
+
+```text
+CONFIG_DRM_MSM=y
+CONFIG_REGULATOR_QCOM_REFGEN=y
+CONFIG_PHY_QCOM_QMP_COMBO=y
+CONFIG_TYPEC_QCOM_PMIC=y
+CONFIG_USB_DWC3_QCOM=y
+CONFIG_MMC_SDHCI_MSM=y
+CONFIG_EXT4_FS=y
+```
+
+`scripts/build-kernel.sh` l'utilise par défaut. Pour revenir au couple
+pmaports + `a71-extra.config` (expérimental, modules séparés) :
+
+```bash
+A71_KERNEL_CONFIG=configs/upstream/pmaports-sm7150.config \
+    ./scripts/build-kernel.sh
+```
+
+Le tableau de la section 3 reste l'historique de la proposition pmaports
+(`DRM_MSM=m`, `REFGEN` absent) ; elle n'est **pas** adaptée au rootfs sans
+modules ni au chemin U-Boot.

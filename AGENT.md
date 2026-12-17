@@ -104,6 +104,7 @@ scripts/build-uboot.sh         build U-Boot + boot.img candidat
 scripts/check-uboot-image.py   validateur image avant flash
 scripts/uboot-diag.sh          logs fastboot + diagnostics lecture seule
 scripts/extract-linux-boot.py  extrait Image + DTB + initramfs de dist
+scripts/fetch-sources.sh       clone kernel/U-Boot aux commits épinglés
 scripts/build-kernel.sh        noyau épinglé → out/Image + out/dtb
 uboot/configs/a71.config       fragment de config
 uboot/env/a71-fastboot.env     env headless (fastboot au boot)
@@ -126,6 +127,13 @@ tests/uboot/                   tests du validateur d'image
 bash tests/installer/run-tests.sh
 bash tests/hardening/run-tests.sh
 shellcheck -x scripts/*.sh install.sh build.sh
+
+# sources amont (kernel + U-Boot), non vendorees
+./scripts/fetch-sources.sh --all
+./scripts/fetch-sources.sh --check
+
+# noyau (config A71 connue bonne par défaut)
+./scripts/build-kernel.sh
 
 # build U-Boot + boot.img candidat (safe par défaut)
 CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh

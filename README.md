@@ -177,6 +177,15 @@ apk update && apk add nano htop curl
 
 ## Reconstruction depuis les sources
 
+Les sources Linux et U-Boot ne sont pas vendorees : elles sont récupérées aux
+commits épinglés dans `manifest.yaml`.
+
+```bash
+./scripts/fetch-sources.sh --all
+```
+
+## Reconstruction depuis les sources
+
 ```bash
 # base Alpine reproductible (sans root ni QEMU)
 SOURCE_DATE_EPOCH=1767225600 ./scripts/build-base.sh out/a71-base.tar.gz

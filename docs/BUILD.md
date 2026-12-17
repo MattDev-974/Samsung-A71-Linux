@@ -72,3 +72,53 @@ rc-service --list -> a71-clock a71-net a71-route a71-usb
 `dist/` contient les artefacts prêts à l'emploi (`boot.img`, `a71-base.tar.gz`,
 `heimdall`, `SHA256SUMS`). L'utilisateur final ne construit rien : il lance
 `scripts/a71-setup.sh` qui compose la base avec sa configuration.
+
+## 5. Sources amont : kernel et U-Boot (pas de vendoring)
+
+Le dépôt ne versionne **pas** les arbres Linux ni U-Boot : ce sont des
+sources amont de plusieurs centaines de Mo, avec leur propre historique et
+licence. On versionne uniquement l'intégration :
+
+```text
+manifest.yaml                 dépôts + commits épinglés
+configs/                      configs noyau (pmaports + a71)
+uboot/configs, uboot/dts,
+uboot/env, uboot/patches      intégration U-Boot A71
+scripts/build-kernel.sh       build noyau épinglé
+scripts/build-uboot.sh        build U-Boot épinglé + boot.img
+```
+
+Récupération des sources aux commits exacts de `manifest.yaml` :
+
+```bash
+./scripts/fetch-sources.sh --all
+# ou séparément
+./scripts/fetch-sources.sh --kernel
+./scripts/fetch-sources.sh --uboot
+# vérification sans réseau
+./scripts/fetch-sources.sh --check
+```
+
+Répertoires (ignorés par git) :
+
+```text
+src/kernel          WiiPlayer2/linux-sm7150
+build/uboot-src     u-boot/u-boot
+```
+
+Les builds appellent automatiquement `fetch-sources.sh` si les sources
+manquent. Pour un build hors ligne, récupérer les sources une fois puis
+utiliser `--check`.
+
+Le noyau utilise par défaut `configs/a71-kernel.config` (config connue bonne
+du chemin U-Boot : écran + USB/PHY en dur). Pour la variante pmaports +
+`a71-extra.config` :
+
+```bash
+A71_KERNEL_CONFIG=configs/upstream/pmaports-sm7150.config \
+    ./scripts/build-kernel.sh
+```
+
+Dépendances hôte : `git make gzip tar bison flex xxd bc sha256sum`, la
+toolchain Bootlin (`scripts/prepare-toolchain.sh`) et, pour U-Boot,
+`python3`. Aucune source amont n'est copiée dans git.

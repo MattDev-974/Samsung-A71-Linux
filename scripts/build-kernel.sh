@@ -36,6 +36,19 @@ CONFIG_SHA=$(manifest_get "$MANIFEST" kernel_config.vendored_sha256) || die "man
 if is_todo_value "$CONFIG_SHA"; then
     die "manifeste : kernel_config.vendored_sha256 non résolue"
 fi
+A71_CONFIG_SHA=$(manifest_get "$MANIFEST" kernel_config.a71_sha256 2>/dev/null || true)
+
+[ -x "${TC}gcc" ] ||
+    die "toolchain absente : ${TC}gcc (lancer scripts/prepare-toolchain.sh)"
+for _tool in git make gzip tar bison flex xxd sha256sum; do
+    command -v "$_tool" >/dev/null 2>&1 ||
+        die "outil hôte absent : $_tool (paquet build-essential/bison/flex/xxd)"
+done
+
+if [ ! -d "$KSRC/.git" ]; then
+    info ">> sources noyau absentes : récupération depuis le manifeste"
+    "$ROOT/scripts/fetch-sources.sh" --kernel
+fi
 
 [ -d "$KSRC" ] || die "sources noyau absentes : $KSRC (voir docs/BUILD.md)"
 if [ -e "$KSRC/.git" ]; then
@@ -64,19 +77,37 @@ cd "$KSRC"
 export ARCH=arm64 CROSS_COMPILE="$TC"
 command -v bc >/dev/null 2>&1 || export PATH="$ROOT/build/tools/bcroot/usr/bin:$PATH"
 
-# Base config: copie vendoree de pmaports, verifiee par SHA-256, puis notre
-# fragment a71. Aucun acces reseau a pmaports pendant le build.
-PMOS_CONFIG="$ROOT/configs/upstream/pmaports-sm7150.config"
-[ -f "$PMOS_CONFIG" ] || die "config pmaports vendoree absente : $PMOS_CONFIG"
-GOT_SHA=$(sha256sum "$PMOS_CONFIG" | awk '{print $1}')
-[ "$GOT_SHA" = "$CONFIG_SHA" ] ||
-    die "SHA-256 de $PMOS_CONFIG invalide (attendu $CONFIG_SHA, obtenu $GOT_SHA)"
-echo ">> config pmaports vendoree + extras a71"
+# Config par defaut : la config A71 connue bonne (ecran + USB/PHY en dur),
+# celle du noyau de dist/boot.img. A71_KERNEL_CONFIG permet d'en choisir une
+# autre ; sans fichier A71, on retombe sur pmaports + a71-extra.
+A71_CONFIG="$ROOT/configs/a71-kernel.config"
+CONFIG_FILE=${A71_KERNEL_CONFIG:-$A71_CONFIG}
 mkdir -p "$KOUT"
-cp "$PMOS_CONFIG" "$KOUT/.config"
-scripts/kconfig/merge_config.sh -m -O "$KOUT" "$KOUT/.config" \
-    "$ROOT/configs/a71-extra.config" >/dev/null
-make -s O="$KOUT" olddefconfig
+if [ -n "${A71_KERNEL_CONFIG:-}" ]; then
+    [ -f "$CONFIG_FILE" ] || die "config noyau absente : $CONFIG_FILE"
+    echo ">> config noyau imposée : $CONFIG_FILE"
+    cp "$CONFIG_FILE" "$KOUT/.config"
+    make -s O="$KOUT" olddefconfig
+elif [ -f "$A71_CONFIG" ]; then
+    [ -n "$A71_CONFIG_SHA" ] || die "manifeste : kernel_config.a71_sha256 absente"
+    GOT_SHA=$(sha256sum "$A71_CONFIG" | awk '{print $1}')
+    [ "$GOT_SHA" = "$A71_CONFIG_SHA" ] ||
+        die "SHA-256 de $A71_CONFIG invalide (attendu $A71_CONFIG_SHA, obtenu $GOT_SHA)"
+    echo ">> config A71 connue bonne : $A71_CONFIG"
+    cp "$A71_CONFIG" "$KOUT/.config"
+    make -s O="$KOUT" olddefconfig
+else
+    PMOS_CONFIG="$ROOT/configs/upstream/pmaports-sm7150.config"
+    [ -f "$PMOS_CONFIG" ] || die "config pmaports vendoree absente : $PMOS_CONFIG"
+    GOT_SHA=$(sha256sum "$PMOS_CONFIG" | awk '{print $1}')
+    [ "$GOT_SHA" = "$CONFIG_SHA" ] ||
+        die "SHA-256 de $PMOS_CONFIG invalide (attendu $CONFIG_SHA, obtenu $GOT_SHA)"
+    echo ">> config pmaports vendoree + extras a71"
+    cp "$PMOS_CONFIG" "$KOUT/.config"
+    scripts/kconfig/merge_config.sh -m -O "$KOUT" "$KOUT/.config" \
+        "$ROOT/configs/a71-extra.config" >/dev/null
+    make -s O="$KOUT" olddefconfig
+fi
 
 echo ">> building Image + dtbs (-j$(nproc))"
 make -j"$(nproc)" O="$KOUT" Image qcom/sm7150-samsung-a715f.dtb
