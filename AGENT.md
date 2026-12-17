@@ -46,6 +46,7 @@ au headless.
 | Panic rootfs | **initramfs corrigé** : scan de tous les `mmcblk*` |
 | Kernel + initramfs intégré | **construit** (`out/Image-embedded`) |
 | Images embedded display/headless | **prêtes**, test appareil à faire |
+| Debug ACM (shell USB avant rootfs) | **prêt** (`boot-linux-acm-debug.img`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |

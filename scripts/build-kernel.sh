@@ -109,6 +109,19 @@ else
     make -s O="$KOUT" olddefconfig
 fi
 
+if [ -n "${A71_INITRAMFS_DIR:-}" ]; then
+    case "$A71_INITRAMFS_DIR" in
+        /*) INITRD_ABS=$A71_INITRAMFS_DIR ;;
+        *) INITRD_ABS="$ROOT/$A71_INITRAMFS_DIR" ;;
+    esac
+    [ -d "$INITRD_ABS" ] || die "initramfs absent : $INITRD_ABS"
+    INITRD_ABS=$(realpath -e -- "$INITRD_ABS") ||
+        die "chemin initramfs invalide : $INITRD_ABS"
+    scripts/config --file "$KOUT/.config" --set-str INITRAMFS_SOURCE "$INITRD_ABS"
+    make -s O="$KOUT" olddefconfig
+    echo ">> initramfs integre au noyau : $INITRD_ABS"
+fi
+
 echo ">> building Image + dtbs (-j$(nproc))"
 make -j"$(nproc)" O="$KOUT" Image qcom/sm7150-samsung-a715f.dtb
 

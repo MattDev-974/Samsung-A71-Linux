@@ -261,7 +261,19 @@ out/linux-boot/boot-linux-embedded-display.img
 out/linux-boot/boot-linux-embedded-headless.img
 ```
 
-Tests `fastboot boot` à faire.
+Image de debug ACM prête :
+
+```text
+out/linux-boot/boot-linux-acm-debug.img  41 205 760 o
+```
+
+Elle contient le noyau config dist + initramfs ACM intégré + DTB headless
+(USB3 conservé, écran/GPU/simplefb désactivés). L'initramfs ne monte pas le
+rootfs : il crée un gadget ACM et lance un shell sur `/dev/ttyGS0`.
+
+Test : `fastboot boot`, puis `lsusb | grep 1d6b:0104` et
+`screen /dev/ttyACM0 115200`. Dans le shell : `dmesg`, `ls /sys/class/udc`,
+`ls /dev/mmcblk*`, puis montage manuel de la SD.
 
 ## Conclusions
 
