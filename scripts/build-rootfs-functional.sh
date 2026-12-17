@@ -452,7 +452,7 @@ cmp -s "$SOURCE_BEFORE" "$SOURCE_AFTER" ||
     printf 'rootfs_version=%s\n' "$DIST_VERSION"
     printf 'rootfs_architecture=aarch64\n'
     printf 'kernel_release=%s\n' "$EXPECTED_RELEASE"
-    printf 'module_count=607\n'
+    printf 'module_count=%s\n' "$EXPECTED_MODULES"
     printf 'packages_installed=%s\n' "$(wc -l <"$REPORTS/packages.txt")"
     printf 'apk_signatures=verified_by_apk\n'
     printf 'apk_no_scripts=yes\n'

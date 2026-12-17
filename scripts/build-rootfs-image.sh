@@ -298,7 +298,7 @@ if cmp -s "$IMG_A" "$IMG_B"; then
     VARIABLE_FIELDS=none
 else
     BINARY_MATCH=no
-    VARIABLE_FIELDS=$(cmp -l "$IMG_A" "$IMG_B" 2>/dev/null | awk 'NR<=40 {print $1}' | tr '\n' ',' | sed 's/,$//')
+    VARIABLE_FIELDS=$(cmp -l "$IMG_A" "$IMG_B" 2>/dev/null | awk 'NR<=40 {print $1}' | tr '\n' ',' | sed 's/,$//' || true)
 fi
 
 # Publication : A devient A71ROOT.ext4, B reste A71ROOT-b.ext4.
@@ -338,7 +338,7 @@ ACTUAL_INODES=$(awk -F: '/Inode count:/{gsub(/ /,"",$2); print $2}' "$BUILD_ROOT
     printf 'tree_check=ok\n'
     printf 'uid_gid_mode_check=ok\n'
     printf 'source_rootfs_unchanged=yes\n'
-    printf 'bbsuid_source=apk:busybox-suid-1.37.0-r20\n'
+    printf 'bbsuid_source=apk:%s\n' "$(basename "$BBS_APK" .apk)"
     printf 'bbsuid_package_sha256=%s\n' "$BBS_HASH_EXPECTED"
     printf 'no_boot_img=yes\n'
     printf 'no_private_reports=yes\n'

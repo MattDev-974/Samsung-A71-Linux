@@ -661,8 +661,21 @@ pas de console ACM.
 
 Correctif : lignes `f 0755` pour `usb-gadget.sh`, `a71-console`, `a71-route`,
 `a71-clock`, `a71-system` et `10-a71-rescue.start`. Test immédiat :
-`chmod 755` sur ces fichiers dans le rootfs monté, puis reboot. L'image SD
-doit être reconstruite avec la politique corrigée.
+`chmod 755` sur ces fichiers dans le rootfs monté, puis reboot.
+
+Image reconstruite avec les modes corrigés (vérifiés par `debugfs stat`) :
+
+
+```text
+A71ROOT.ext4  ffcbbab5c50168ad8d21330e38d94bb5269ee940303f8c1decc780b833f7cfda
+a71-sd.img    a597dbadcbc5ab6313f287ba577a444a75c0245e4926063be20456106faa2115
+```
+
+Le pipeline A/B a aussi révélé un bug de publication : `cmp -l` renvoie 1
+quand les images diffèrent, et `set -o pipefail` faisait sortir le script
+avant la copie de `A71ROOT.ext4` ; corrigé par `|| true` sur la capture des
+champs variables. `bbsuid_source` est désormais dérivé du paquet réel
+(`1.37.0-r21`), et `module_count` du résumé utilise la valeur attendue (581).
 
 ## D-031 — Rootfs 3.22.8 + image SD reproductibles
 
