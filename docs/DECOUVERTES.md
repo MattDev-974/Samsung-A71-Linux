@@ -66,6 +66,7 @@ Règles :
 | D-029 | Noyau propre : DRM_MSM absent, artefacts écran | [V] [N] |
 | D-030 | Noyau config dist : écran + PHY USB en dur | [V] [N] |
 | D-031 | Rootfs 3.22.8 + image SD reproductibles | [V] [N] |
+| D-032 | Scripts overlay du rootfs en 0644 : gadget muet | [V] |
 
 ---
 
@@ -638,6 +639,30 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-032 — Scripts overlay du rootfs en 0644 : gadget muet
+
+**Confiance : [V]** — image 3.22.8 inspectée et bootée, 2026-12-17.
+
+Le rootfs 3.22.8 boote (écran noir headless), l'UDC est bien
+`a600000.usb`, mais aucun gadget USB ne monte. Cause : la politique de modes
+`configs/rootfs-mode-policy.txt` ne listait pas les scripts ajoutés en
+surcouche, qui ont été écrits en **0644** dans l'image :
+
+```text
+/usr/local/sbin/usb-gadget.sh   0644
+/etc/init.d/a71-console         0644
+/sbin/a71-system                0644
+```
+
+Le service `a71-usb` appelle `/usr/local/sbin/usb-gadget.sh start` : sans
+bit exécutable, il échoue, donc pas de RNDIS/ECM/ACM, pas de `usb0`/`usb1`,
+pas de console ACM.
+
+Correctif : lignes `f 0755` pour `usb-gadget.sh`, `a71-console`, `a71-route`,
+`a71-clock`, `a71-system` et `10-a71-rescue.start`. Test immédiat :
+`chmod 755` sur ces fichiers dans le rootfs monté, puis reboot. L'image SD
+doit être reconstruite avec la politique corrigée.
 
 ## D-031 — Rootfs 3.22.8 + image SD reproductibles
 
