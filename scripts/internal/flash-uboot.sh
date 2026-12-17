@@ -86,16 +86,18 @@ CHECK="$REPO_ROOT/scripts/check-uboot-image.py"
 python3 "$CHECK" --image "$IMAGE" --variant "$VARIANT" ||
     die_code "$EXIT_IMAGE" "image U-Boot refusee par le validateur (variante $VARIANT)"
 
-HEIMDALL=""
-for candidate in \
-    "$REPO_ROOT/build/tools/heimdall/bin/heimdall" \
-    "$REPO_ROOT/build/tools/heimdall/heimdall" \
-    "$REPO_ROOT/dist/heimdall"; do
-    if [ -x "$candidate" ]; then
-        HEIMDALL=$candidate
-        break
-    fi
-done
+HEIMDALL=${A71_HEIMDALL:-}
+if [ -z "$HEIMDALL" ]; then
+    for candidate in \
+        "$REPO_ROOT/build/tools/heimdall/bin/heimdall" \
+        "$REPO_ROOT/build/tools/heimdall/heimdall" \
+        "$REPO_ROOT/dist/heimdall"; do
+        if [ -x "$candidate" ]; then
+            HEIMDALL=$candidate
+            break
+        fi
+    done
+fi
 if [ -z "$HEIMDALL" ]; then
     HEIMDALL=$(command -v heimdall 2>/dev/null || true)
 fi

@@ -83,10 +83,16 @@ a71_dg_guard_disk() {
     fi
 
     _dg_type=$(a71_dg_field "$_dg_dev" TYPE)
+    _dg_rm=""
+    if [ "$A71_DG_TEST_MODE" = 1 ] && [ "$_dg_type" = loop ]; then
+        # Tests e2e sur losetup : un loop n'est ni TYPE=disk ni RM=1.
+        _dg_type=disk
+        _dg_rm=1
+    fi
     [ "$_dg_type" = disk ] ||
         a71_dg_die "$_dg_dev n'est pas un disque complet (TYPE=${_dg_type:-inconnu}) : cible le disque, pas une partition"
 
-    _dg_rm=$(a71_dg_field "$_dg_dev" RM)
+    _dg_rm=${_dg_rm:-$(a71_dg_field "$_dg_dev" RM)}
     [ "$_dg_rm" = 1 ] ||
         a71_dg_die "$_dg_dev n'est pas amovible (RM=${_dg_rm:-inconnu}).
 Branche la carte via un lecteur USB, ou verifie le peripherique avec :
