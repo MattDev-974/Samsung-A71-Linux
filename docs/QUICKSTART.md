@@ -28,16 +28,16 @@ cd Samsung-A71-Linux
 ## 2. Dépendances hôte
 
 ```bash
-./scripts/host-deps.sh check
-sudo ./scripts/host-deps.sh install
+# le premier build verifie les dependances
+sudo ./build.sh --install-deps
 # sans root (Debian/Ubuntu), pour fdisk/sfdisk et kmod/depmod :
-./scripts/host-deps.sh install --local
+./build.sh --install-deps --local-deps
 ```
 
 ## 3. Construire l'image SD
 
 ```bash
-./scripts/build-all.sh
+./build.sh
 ```
 
 L'orchestrateur enchaîne : sources épinglées, toolchain, minirootfs aarch64,
@@ -55,9 +55,9 @@ out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
 Reprendre ou forcer une étape :
 
 ```bash
-./scripts/build-all.sh --from rootfs
-./scripts/build-all.sh --only sd --force
-./scripts/build-all.sh --force
+./build.sh --from rootfs
+./build.sh --only sd --force
+./build.sh --force
 ```
 
 ## 4. Repérer la carte SD
@@ -74,13 +74,13 @@ prendre un disque système.
 Vérification à blanc :
 
 ```bash
-./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
+./install.sh sd --device /dev/sdX --dry-run
 ```
 
 Installation réelle (la carte est effacée) :
 
 ```bash
-sudo ./scripts/a71-disk-install.sh --device /dev/sdX \
+sudo ./install.sh sd --device /dev/sdX \
     --hostname a71 \
     --timezone Indian/Reunion \
     --ssh-key ~/.ssh/id_ed25519.pub
@@ -101,7 +101,7 @@ Options :
 | `--uboot-image FILE` | autre image U-Boot |
 | `--yes` | ne pas redemander le chemin du périphérique |
 
-Alternative interactive : `sudo ./scripts/a71-assistant.sh install`.
+Alternative interactive : `sudo ./install.sh`.
 
 ## 6. Flasher U-Boot sdboot
 
@@ -113,7 +113,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./scripts/flash-uboot.sh
+sudo ./install.sh flash
 ```
 
 Seule la partition `BOOT` est écrite.
@@ -171,7 +171,7 @@ sudo heimdall flash --BOOT /chemin/vers/boot-android.img
 
 | Symptôme | Piste |
 |---|---|
-| Retour immédiat en Download mode | `BOOT` mal flashé → `sudo ./scripts/flash-uboot.sh` |
+| Retour immédiat en Download mode | `BOOT` mal flashé → `sudo ./install.sh flash` |
 | Écran noir, pas d'USB | attendre 90 s, vérifier `lsusb | grep 1d6b` |
 | Pas de `/dev/ttyACM0` | vérifier `usb0`/`usb1` sur le PC, rebrancher |
 | Pas d'adresse `172.16.42.x` | DHCP du téléphone : `ip addr` côté PC, rebrancher |

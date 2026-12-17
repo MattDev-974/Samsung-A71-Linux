@@ -314,10 +314,10 @@ précédent (UDC présent, aucun USB) venait des scripts en 0644 ; les modes
 Installation validée par le nouveau chemin :
 
 ```text
-scripts/build-all.sh              # noyau + U-Boot + rootfs + ext4 + SD
-scripts/a71-disk-install.sh       # écriture, extension, config, flash
-scripts/flash-uboot.sh            # U-Boot sdboot sur BOOT
-scripts/a71-assistant.sh          # menu équivalent
+build.sh              # noyau + U-Boot + rootfs + ext4 + SD
+install.sh sd       # écriture, extension, config, flash
+install.sh flash            # U-Boot sdboot sur BOOT
+install.sh          # menu équivalent
 ```
 
 Restant à valider sur une **autre** carte : `--no-expand`, `--root-password`,

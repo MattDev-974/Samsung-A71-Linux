@@ -68,10 +68,10 @@ dans `/boot`, rootfs Alpine 3.22.8. U-Boot est flashé séparément sur `BOOT`.
 ### 2. Dépendances hôte
 
 ```bash
-./scripts/host-deps.sh check
-sudo ./scripts/host-deps.sh install
+# le premier build verifie les dependances
+sudo ./build.sh --install-deps
 # sans root (Debian/Ubuntu) pour fdisk/sfdisk et kmod/depmod :
-./scripts/host-deps.sh install --local
+./build.sh --install-deps --local-deps
 ```
 
 Outils principaux : `gcc make bison flex bc xxd cpio git curl python3
@@ -82,14 +82,14 @@ openssl e2fsprogs fdisk kmod`, plus `heimdall` pour le flash.
 Tout reconstruire depuis les sources épinglées de `manifest.yaml` :
 
 ```bash
-./scripts/build-all.sh
+./build.sh
 ```
 
 Reprendre à une étape, ou forcer une reconstruction :
 
 ```bash
-./scripts/build-all.sh --from rootfs
-./scripts/build-all.sh --only sd --force
+./build.sh --from rootfs
+./build.sh --only sd --force
 ```
 
 Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
@@ -122,13 +122,13 @@ jamais utiliser un disque système.
 D'abord à blanc :
 
 ```bash
-./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
+./install.sh sd --device /dev/sdX --dry-run
 ```
 
 Puis pour de vrai :
 
 ```bash
-sudo ./scripts/a71-disk-install.sh --device /dev/sdX \
+sudo ./install.sh sd --device /dev/sdX \
     --hostname a71 --timezone Indian/Reunion \
     --ssh-key ~/.ssh/id_ed25519.pub
 ```
@@ -148,7 +148,7 @@ Options utiles : `--no-expand`, `--verify-only`, `--root-password`,
 Alternative interactive :
 
 ```bash
-sudo ./scripts/a71-assistant.sh install
+sudo ./install.sh
 ```
 
 ### 6. Flasher U-Boot sdboot
@@ -161,7 +161,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./scripts/flash-uboot.sh
+sudo ./install.sh flash
 ```
 
 Le script attend le Download mode et écrit uniquement `BOOT` avec
@@ -214,13 +214,13 @@ apk update && apk add nano htop curl
 
 ```bash
 # tout reconstruire (noyau + U-Boot + rootfs + ext4 + SD)
-./scripts/build-all.sh --force
+./build.sh --force
 
 # seulement le rootfs et l'image SD
-./scripts/build-all.sh --from rootfs --force
+./build.sh --from rootfs --force
 
 # seulement l'image SD
-./scripts/build-all.sh --only sd --force
+./build.sh --only sd --force
 ```
 
 L'installateur applique la configuration **après** écriture de l'image :
@@ -258,7 +258,7 @@ périmètre de ce dépôt ; voir
 
 | Symptôme | Piste |
 |---|---|
-| Retour immédiat en Download mode | `BOOT` mal flashé : refaire l'étape 6 (`flash-uboot.sh`) avec l'image sdboot. |
+| Retour immédiat en Download mode | `BOOT` mal flashé : refaire l'étape 6 (`./install.sh flash`) avec l'image sdboot. |
 | Écran noir, mais le PC voit le téléphone | Attendre 90 s (carte lente) ; l'affichage est dégradé, ce n'est pas forcément un échec de boot. |
 | Pas d'interface USB côté PC | Vérifier `ip addr` (BusyBox n'a pas `-br`) et `lsusb` ; rebrancher le câble ; essayer un autre port (pas de hub). |
 | Pas d'adresse `172.16.42.x` | Le PC doit accepter le DHCP du téléphone. Vérifier `journalctl -k` côté PC, puis rebrancher. |
@@ -267,7 +267,7 @@ périmètre de ce dépôt ; voir
 | `apk` : erreur TLS ou certificat | L'heure est fausse : attendre le service `a71-clock` ou lancer `ntpd -q -n -p 162.159.200.1`. |
 | Carte non détectée par l'assistant | Elle est peut-être montée automatiquement : `sudo umount /dev/sdX*`, puis relancer. |
 | « périphérique non amovible (RM=0) » | Utiliser un lecteur USB, ou vérifier `lsblk -o NAME,RM,TRAN,SIZE,MODEL`. Ne jamais forcer un disque système. |
-| `busybox-suid` / `depmod` absent | `./scripts/host-deps.sh install` (ou `--local`), puis relancer le build. |
+| `busybox-suid` / `depmod` absent | `./build.sh --install-deps` (ou `--local-deps`), puis relancer le build. |
 
 Dépannage complet : [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 

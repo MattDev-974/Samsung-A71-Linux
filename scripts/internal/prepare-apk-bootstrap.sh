@@ -15,7 +15,7 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
+REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
 PROG=$(basename "$0")
 
 EXIT_OK=0
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do
 done
 
 # shellcheck source=scripts/common.sh
-. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/../common.sh"
 MANIFEST="$REPO_ROOT/manifest.yaml"
 [ -f "$MANIFEST" ] || die_code "$EXIT_MANIFEST" "manifeste absent : $MANIFEST"
 

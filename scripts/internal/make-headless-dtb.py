@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
+REPO = Path(__file__).resolve().parent.parent.parent
 DTC_CANDIDATES = [
     "dtc",
     "build/kernel-out/scripts/dtc/dtc",

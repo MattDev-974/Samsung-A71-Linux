@@ -31,13 +31,13 @@ jobs:
           sudo apt-get install -y shellcheck
       - name: ShellCheck (aucun diagnostic toléré)
         run: |
-          shellcheck -x scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          shellcheck -x scripts/*.sh scripts/internal/*.sh install.sh build.sh tests/hardening/run-tests.sh
           shellcheck -x -s sh base/init base/sbin/a71-system \
             base/usr/local/bin/wifi-connect base/usr/local/sbin/usb-gadget.sh \
             initramfs/init base/etc/init.d/* base/etc/local.d/*
       - name: Syntaxe bash
         run: |
-          bash -n scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          bash -n scripts/*.sh scripts/internal/*.sh install.sh build.sh tests/hardening/run-tests.sh
       - name: Syntaxe POSIX des scripts embarques
         run: |
           for f in base/init base/sbin/a71-system base/usr/local/bin/wifi-connect \
@@ -46,7 +46,7 @@ jobs:
           done
       - name: Syntaxe Python
         run: |
-          python3 -m py_compile installer.py scripts/*.py
+          python3 -m py_compile installer.py scripts/*.py scripts/internal/*.py
       - name: Aucun blob Samsung/Qualcomm versionne
         run: |
           ./scripts/check-no-blobs.sh

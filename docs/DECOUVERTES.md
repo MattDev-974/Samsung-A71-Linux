@@ -652,28 +652,32 @@ Le chemin U-Boot/sdboot remplace `a71-setup.sh`/`a71-install.sh` (uniLoader)
 par :
 
 ```text
-scripts/host-deps.sh            dépendances hôte (apt/dnf/pacman, --local)
-scripts/build-all.sh            fetch → toolchain → noyau → rootfs → SD
-scripts/a71-disk-install.sh     écriture, extension, config, flash
-scripts/flash-uboot.sh          U-Boot sdboot sur BOOT
-scripts/a71-assistant.sh        menu build/install/flash
+./build.sh --install-deps     dépendances hôte (apt/dnf/pacman)
+./build.sh --local-deps       fdisk/kmod sans root (Debian/Ubuntu)
+./build.sh                    fetch → toolchain → noyau → rootfs → SD
+./install.sh sd /dev/sdX      écriture, extension, config, flash
+./install.sh flash            U-Boot sdboot sur BOOT
+./install.sh                  menu build/install/flash
 ```
 
-`a71-disk-install.sh` reprend les garde-fous de `lib/disk-guard.sh` :
+`install.sh` reprend les garde-fous de `lib/disk-guard.sh` :
 périphérique amovible, non monté, hors disque système, confirmation exacte.
 Après écriture, il étend la partition 1 à toute la carte (`sfdisk` +
 `resize2fs`), applique `/etc/hostname`, `/etc/hosts`, `/etc/timezone`,
 `/etc/localtime`, `/root/.ssh/authorized_keys`, puis peut flasher
 `out/uboot/sdboot/...` avec heimdall.
 
-`build-all.sh` orchestre les scripts existants sans les réécrire :
+`build.sh` orchestre les scripts existants sans les réécrire :
 `fetch-sources.sh`, `prepare-toolchain.sh`, `prepare-rootfs.sh`,
-`prepare-apk-bootstrap.sh`, `kernel-build.sh`, `integrate-kernel-modules.sh`,
+`scripts/internal/prepare-apk-bootstrap.sh`, `kernel-build.sh`,
+`integrate-kernel-modules.sh`,
 `build-rootfs-functional.sh`, `build-initramfs.sh`, `build-kernel.sh`,
-`make-headless-dtb.py`, `build-uboot.sh`, `finalize-rootfs-boot.sh`,
+`scripts/internal/make-headless-dtb.py`, `build-uboot.sh`,
+`scripts/internal/finalize-rootfs-boot.sh`,
 `build-rootfs-image.sh`, `build-sd-image.sh`.
 
-`make-headless-dtb.py` supprime l'étape manuelle de patch du DTB : il désactive
+`scripts/internal/make-headless-dtb.py` supprime l'étape manuelle de patch du
+DTB : il désactive
 framebuffer/GPU, déclare les deux banques mémoire, limite la SD à
 `max-frequency = <50 MHz>` sans 1.8 V, et force le DWC3 en peripheral/USB2.
 Le DTB produit est vérifié après recompilation.

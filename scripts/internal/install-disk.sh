@@ -22,11 +22,13 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
-PROG=$(basename "$0")
+REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
+export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+PROG=${A71_INSTALL_PROG:-$(basename "$0")}
 
 # shellcheck source=scripts/lib/disk-guard.sh
-. "$SCRIPT_DIR/lib/disk-guard.sh"
+. "$SCRIPT_DIR/../lib/disk-guard.sh"
 
 EXIT_OK=0
 EXIT_USAGE=2
@@ -45,11 +47,11 @@ usage() {
 $PROG - installer A71ROOT 3.22.8 sur une carte SD (U-Boot/sdboot)
 
 Usage
-  sudo $PROG --device DEV [options]
-  $PROG --device DEV --dry-run
+  sudo ./install.sh sd --device DEV [options]
+  ./install.sh sd --device DEV --dry-run
 
 Options
-  --device DEV          carte SD (ex. /dev/sde) ; obligatoire
+  --device DEV          carte SD (ex. /dev/sde) ; demande si absent
   --image FILE          image disque (defaut work/sdcard/a71-sd.img)
   --hostname NAME       nom d'hote (defaut a71)
   --timezone TZ         fuseau (defaut UTC, ex. Europe/Paris)
@@ -158,10 +160,8 @@ IMAGE=${IMAGE:-$(first_existing \
     "$REPO_ROOT/work/sdcard/a71-sd.img" \
     "$REPO_ROOT/out/a71-sd.img" \
     "$REPO_ROOT/dist/a71-sd.img")}
-[ -f "$IMAGE" ] || die_code "$EXIT_IMAGE" "image absente : $IMAGE (lance scripts/build-all.sh)"
+[ -f "$IMAGE" ] || die_code "$EXIT_IMAGE" "image absente : $IMAGE (lance ./build.sh)"
 [ ! -L "$IMAGE" ] || die_code "$EXIT_IMAGE" "image est un lien symbolique : $IMAGE"
-sfdisk -d "$IMAGE" >/dev/null 2>&1 ||
-    die_code "$EXIT_IMAGE" "image sans table de partition valide : $IMAGE"
 
 case "$HOSTNAME" in
     '' | *[!A-Za-z0-9.-]*) die_code "$EXIT_USAGE" "nom d'hote invalide : $HOSTNAME" ;;
@@ -188,6 +188,8 @@ fi
 
 # --- garde-fous disque ----------------------------------------------------
 a71_dg_require_tools lsblk findmnt mount umount mkfs.ext4 e2fsck resize2fs sfdisk blockdev dd sha256sum
+sfdisk -d "$IMAGE" >/dev/null 2>&1 ||
+    die_code "$EXIT_IMAGE" "image sans table de partition valide : $IMAGE"
 a71_dg_guard_disk "$DEVICE"
 a71_dg_summary "$DEVICE"
 PART=$(part_dev "$DEVICE")

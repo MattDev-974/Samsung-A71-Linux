@@ -14,8 +14,8 @@
 set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-REPO_ROOT=$(cd "$SCRIPT_DIR/.." && pwd)
-PROG=$(basename "$0")
+REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
+PROG=${A71_INSTALL_PROG:-$(basename "$0")}
 
 EXIT_OK=0
 EXIT_USAGE=2
