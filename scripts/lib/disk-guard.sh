@@ -37,7 +37,8 @@ a71_dg_require_tools() {
 
 # Valeur d'un champ lsblk pour un peripherique (cle entre guillemets).
 a71_dg_field() {
-    lsblk -dn -P -o "$2" "$1" 2>/dev/null |
+    # -b : SIZE en octets (la garde compare une valeur numerique).
+    lsblk -bdn -P -o "$2" "$1" 2>/dev/null |
         sed -n -e "s/^$2=\"\([^\"]*\)\".*/\1/p" \
             -e "s/.* $2=\"\([^\"]*\)\".*/\1/p"
 }
@@ -51,7 +52,11 @@ a71_dg_summary() {
         a71_dg_die "lsblk ne reconnait pas $_dg_dev"
     printf 'Cible        : %s\n' "$_dg_line" >&2
     printf 'Modele       : %s\n' "$(a71_dg_field "$_dg_dev" MODEL)" >&2
-    printf 'Taille       : %s\n' "$(a71_dg_field "$_dg_dev" SIZE)" >&2
+    _dg_size=$(lsblk -bdn -o SIZE "$_dg_dev" 2>/dev/null | tr -d ' ')
+    if [ -n "$_dg_size" ] && command -v numfmt >/dev/null 2>&1; then
+        _dg_size=$(numfmt --to=iec --suffix=B "$_dg_size" 2>/dev/null || printf '%s' "$_dg_size")
+    fi
+    printf 'Taille       : %s\n' "$_dg_size" >&2
     printf 'Transport    : %s\n' "$(a71_dg_field "$_dg_dev" TRAN)" >&2
 }
 
