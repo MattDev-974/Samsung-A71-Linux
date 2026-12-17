@@ -72,6 +72,19 @@ jobs:
       - name: Validateur d'image U-Boot
         run: bash tests/uboot/run-tests.sh
 
+  installer-e2e:
+    name: Installateur e2e sur peripherique loop
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer les outils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y e2fsprogs util-linux
+      - name: install.sh sd / install.sh flash (cible loop)
+        run: sudo bash tests/installer-e2e/run-tests.sh
+
   base-build:
     name: Base Alpine x86_64 reproductible
     runs-on: ubuntu-latest
