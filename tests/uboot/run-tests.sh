@@ -113,7 +113,7 @@ fi
 
 # Pour tester l'absence d'environnement headless, il faut un DTB de variante
 # debug/safe ; on l'extrait de l'image safe si elle existe.
-SAFE_IMG="$ROOT/out/uboot/safe/boot-uboot-safe-UNTESTED.img"
+SAFE_IMG="$ROOT/out/uboot/safe/boot-uboot-safe.img"
 if [ -f "$SAFE_IMG" ]; then
     python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(); ks=struct.unpack_from("<I",d,8)[0]; k=d[4096:4096+ks]; i=k.rfind(b"\xd0\x0d\xfe\xed"); t=struct.unpack_from(">I",k,i+4)[0]; open(sys.argv[2],"wb").write(k[i:i+t])' \
         "$SAFE_IMG" "$TMP/safe.dtb"
@@ -128,7 +128,7 @@ fi
 
 section "4. Images construites (si presentes)"
 for variant in base debug safe sdboot; do
-    img="$ROOT/out/uboot/$variant/boot-uboot-$variant-UNTESTED.img"
+    img="$ROOT/out/uboot/$variant/boot-uboot-$variant.img"
     if [ -f "$img" ]; then
         if python3 "$CHECK" --image "$img" --variant "$variant" >/dev/null 2>&1; then
             ok "image $variant valide"

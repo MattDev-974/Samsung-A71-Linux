@@ -1,0 +1,3 @@
+# Terminaux ou root peut se connecter (BusyBox login).
+console
+ttyGS0

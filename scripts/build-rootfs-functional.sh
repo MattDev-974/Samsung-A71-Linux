@@ -120,8 +120,8 @@ EXPECTED_RELEASE=$(mval kernel.expected_release)
 EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 DIST_VERSION=$(mval distribution.version)
 MINIROOTFS_SHA=$(mval distribution.minirootfs_sha256)
-MINIROOTFS_ARCHIVE=${MINIROOTFS_ARCHIVE:-"$REPO_ROOT/../work/rootfs-cache/downloads/sha256/$MINIROOTFS_SHA"}
-APK_CACHE=${APK_CACHE:-"$REPO_ROOT/../work/rootfs-cache/apk"}
+MINIROOTFS_ARCHIVE=${MINIROOTFS_ARCHIVE:-"$REPO_ROOT/work/rootfs-cache/downloads/sha256/$MINIROOTFS_SHA"}
+APK_CACHE=${APK_CACHE:-"$REPO_ROOT/work/rootfs-cache/apk"}
 POLICY_FILE=${POLICY_FILE:-"$REPO_ROOT/configs/rootfs-mode-policy.txt"}
 MODE_HELPER="$REPO_ROOT/scripts/rootfs-modes.py"
 
@@ -318,7 +318,12 @@ if [ -L "$WORK/init" ]; then
     [ "$(readlink "$WORK/init")" = "/sbin/init" ] ||
         die_code "$EXIT_FINAL" "/init existe deja avec une autre cible"
 elif [ -e "$WORK/init" ]; then
-    die_code "$EXIT_FINAL" "/init existe deja comme fichier non-lien"
+    # base/init est un wrapper PID 1 historique ; le contrat du rootfs disque
+    # exige le lien /init -> /sbin/init. Remplacer explicitement, jamais en
+    # silence.
+    say "remplacement de /init (fichier) par le lien contractuel /sbin/init"
+    rm -f "$WORK/init"
+    ln -s /sbin/init "$WORK/init" || die_code "$EXIT_FINAL" "creation de /init impossible"
 else
     ln -s /sbin/init "$WORK/init" || die_code "$EXIT_FINAL" "creation de /init impossible"
 fi

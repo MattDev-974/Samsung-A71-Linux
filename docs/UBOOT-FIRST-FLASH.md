@@ -102,11 +102,11 @@ A71_UBOOT_VARIANT=safe CROSS_COMPILE=… ./scripts/build-uboot.sh
 
 # validation du contrat Android + DTB U-Boot
 python3 scripts/check-uboot-image.py \
-    --image out/uboot/safe/boot-uboot-safe-UNTESTED.img \
+    --image out/uboot/safe/boot-uboot-safe.img \
     --variant safe
 
 # hash et copie de secours
-sha256sum out/uboot/safe/boot-uboot-safe-UNTESTED.img
+sha256sum out/uboot/safe/boot-uboot-safe.img
 ```
 
 Le validateur doit afficher `RESULTAT : CONTRAT OK`. Il vérifie notamment :
@@ -150,7 +150,7 @@ repasser en Download mode.
 ## 6. Flasher
 
 ```bash
-sudo heimdall flash --BOOT out/uboot/safe/boot-uboot-safe-UNTESTED.img
+sudo heimdall flash --BOOT out/uboot/safe/boot-uboot-safe.img
 ```
 
 Attendu : progression `BOOT` puis `BOOT upload successful`. L'appareil

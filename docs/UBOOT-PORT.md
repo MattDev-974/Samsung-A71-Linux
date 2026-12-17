@@ -163,8 +163,8 @@ propre DTB depuis la SD.
   USB/SD conformes à la variante, environnement fastboot LMB, écran/Wi-Fi
   désactivés ;
 - le script `scripts/build-uboot.sh` rejoue ces étapes et produit
-  `out/uboot/<variante>/boot-uboot-<variante>-UNTESTED.img` + `SHA256SUMS`
-  + `UNTESTED.txt` + `check.txt`.
+  `out/uboot/<variante>/boot-uboot-<variante>.img` + `SHA256SUMS`
+  + `STATUS.txt` + `check.txt`.
 
 Le hash du `boot.img` dépend de la date de compilation embarquée par U-Boot
 et de la toolchain ; il n’est pas stable entre deux builds. Il faut donc le
@@ -227,8 +227,8 @@ A71_UBOOT_VARIANT=sdboot ./scripts/build-uboot.sh
 python3 scripts/check-uboot-image.py --image OUT/IMG --variant debug
 ```
 
-Sorties : `out/uboot/<variante>/boot-uboot-<variante>-UNTESTED.img`,
-`SHA256SUMS`, `UNTESTED.txt`, `header.txt`, `check.txt`, `analysis/`.
+Sorties : `out/uboot/<variante>/boot-uboot-<variante>.img`,
+`SHA256SUMS`, `STATUS.txt`, `header.txt`, `check.txt`, `analysis/`.
 Le script refuse de produire une image si `check-uboot-image.py` échoue.
 Dépendances hôte : `git make gzip curl python3 bison flex xxd` et la toolchain
 Bootlin épinglée (ou `CROSS_COMPILE=…`). Le script vérifie chaque outil et

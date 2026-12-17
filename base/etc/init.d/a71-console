@@ -9,8 +9,8 @@ depend() {
 
 start() {
     ebegin "Starting USB ACM console"
-    # Le gadget ACM est cree par a71-usb ; attendre ttyGS0 puis relancer
-    # un shell root a chaque deconnexion de l'hote.
+    # Le gadget ACM est cree par a71-usb ; attendre ttyGS0 puis lancer un
+    # vrai getty/login (mot de passe root) et le relancer a chaque deconnexion.
     (
         i=0
         while [ "$i" -lt 30 ]; do
@@ -20,7 +20,7 @@ start() {
         done
         while :; do
             [ -c /dev/ttyGS0 ] || { sleep 1; continue; }
-            setsid sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1
+            setsid /sbin/getty -L 115200 ttyGS0 vt100 </dev/ttyGS0 >/dev/ttyGS0 2>&1
             sleep 1
         done
     ) &

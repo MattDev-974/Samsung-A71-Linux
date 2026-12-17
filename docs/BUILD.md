@@ -36,7 +36,7 @@ Le build ne monte rien, ne flashe rien et ne demande pas `sudo`, sauf
 ```text
 out/Image-embedded                      noyau + initramfs intégré
 out/a71-headless.dtb                    DTB headless
-out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img   image BOOT U-Boot
+out/uboot/sdboot/boot-uboot-sdboot.img   image BOOT U-Boot
 work/sdcard/A71ROOT.ext4                rootfs ext4
 work/sdcard/a71-sd.img                  image SD complète
 ```
