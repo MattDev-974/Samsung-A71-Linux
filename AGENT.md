@@ -34,8 +34,9 @@ au headless.
 | Outil de diagnostic fastboot | **ajouté** |
 | Premier contact USB réel | **validé** (`18d1:4ee0`, 2026-12-17) |
 | `oem console` fiable | **validé le 2026-12-17** (`OKAY`, plus de flood) |
+| `uboot-diag.sh` | **corrigé** : `fastboot oem "run:<cmd>"` en deux arguments |
 | Pinctrl carte SD | **erreur de boot disparue ; carte SD à tester** |
-| Contrôleur SD | **lié** (`mmc@8804000: 2 (SD)`) ; carte non testée |
+| Carte SD | **validée** : SA32G, 28,9 Gio, 50 MHz, 4-bit |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
@@ -214,7 +215,8 @@ Pas seulement « l'écran s'allume ».
 - [x] `bdinfo` confirme les deux banques de `safe` (~5,95 Gio) et
       `relocaddr = 0x1fc8a9000` ;
 - [x] `mmc list` voit le contrôleur SD (`mmc@8804000: 2 (SD)`) ;
-- [ ] insérer une carte, `mmc rescan`, `mmc dev 2; mmc info` ;
+- [x] carte SD : SA32G, 28,9 Gio, mode 50 MHz, 4-bit ;
+- [ ] `part list mmc 2`, lister les fichiers, charger le noyau ;
 - [ ] tester `debug` (SMEM) : `fdt print /memory` vide, `bdinfo` identique ;
 - [ ] documenter les résultats dans `UBOOT-FIRST-FLASH.md` (fiche) et
   `DECOUVERTES.md`.

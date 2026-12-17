@@ -146,8 +146,26 @@ fait maintenant `fdt addr $fdtcontroladdr` avant `fdt print`.
 `bdinfo` montre aussi `Video: framebuffer@9c000000 active` (simplefb), ce qui
 confirme la réservation écran.
 
-Reste à faire : insérer une microSD, `mmc rescan`, `mmc dev 2; mmc info`,
-puis passer au chargement du noyau depuis la SD.
+Carte SD testée (déjà insérée) :
+
+```text
+Device          : mmc@8804000
+Name            : SA32G
+Capacity        : 28.9 GiB
+Bus Speed       : 50000000
+Mode            : SD High Speed (50MHz)
+Bus Width       : 4-bit
+High Capacity   : Yes
+```
+
+Le correctif pinctrl D-026 est donc validé fonctionnellement : la carte est
+détectée en 4-bit/50 MHz.
+
+`uboot-diag.sh` renvoyait « Empty console » : il passait `oem run:<cmd>` en un
+seul argument. Corrigé en `fastboot oem "run:<cmd>"` (deux arguments).
+
+Reste à faire : `part list mmc 2`, lister les partitions, puis charger
+`Image`/DTB/initramfs depuis la SD.
 
 ## Conclusions
 

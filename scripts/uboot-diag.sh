@@ -129,8 +129,9 @@ run_command() {
     fi
     printf '%s oem run:%q\n' "${FB[*]}" "$cmd" >>"$COMMANDS"
     info "oem run : $cmd"
-    # U-Boot attend "oem run:<commande>" (separation par ':').
-    fb "oem run:$cmd" >/dev/null 2>&1 || warn "échec de oem run : $cmd"
+    # Fastboot attend deux arguments : "oem" puis "run:<commande>".
+    # Un seul argument "oem run:<commande>" n'exécute rien.
+    fb oem "run:$cmd" >/dev/null 2>&1 || warn "échec de oem run : $cmd"
     sleep 1
     drain_console "$cmd" >/dev/null
 }

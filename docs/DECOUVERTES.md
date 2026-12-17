@@ -635,9 +635,8 @@ répétition DWC3. Validé dans
 
 ## D-026 — pinctrl SM7150 : `sdc2_data` absent de la table
 
-**Confiance : [V]** pour le code et la disparition de l'erreur au boot,
-**[N]** pour l'accès carte SD (pas encore testé avec une carte). Observé le
-2026-12-17.
+**Confiance : [V]** — corrigé et **validé sur appareil le 2026-12-17** :
+la carte SA32G (28,9 Gio) est détectée en 4-bit, 50 MHz, SD High Speed.
 
 Log réel :
 
