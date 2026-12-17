@@ -41,7 +41,7 @@ sudo ni chroot. H3 écrit le MBR avec `sfdisk` sur un fichier régulier et copie
 
 Le mode opératoire complet, avec l'avertissement d'effacement total et les
 commandes exactes, est dans
-[`work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md`](../work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md).
+`work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md`.
 
 Résumé :
 
@@ -69,13 +69,13 @@ L'image de 1 025 MiB laisse le reste de la carte libre. Pour l'utiliser plus
 tard, agrandir la partition 1 sans changer son début `2048`, puis
 `e2fsck -f /dev/sde1` et `resize2fs /dev/sde1`. La procédure détaillée et les
 avertissements figurent dans
-[`work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md`](../work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md).
+`work/sdcard/HUMAN-WRITE-INSTRUCTIONS.md`.
 
 
 ## Résultat d'écriture humain
 
 Le constat de l'écriture réelle et de la relecture sur `/dev/sde` est consigné
-dans [`docs/SDCARD-WRITE-RESULT.md`](SDCARD-WRITE-RESULT.md). Il ne prouve pas
+dans le journal de la session du 2026-12-17 (tag `v0.1-uniloader`). Il ne prouve pas
 un démarrage sur le téléphone.
 
 

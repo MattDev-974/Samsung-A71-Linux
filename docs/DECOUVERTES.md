@@ -109,7 +109,7 @@ Le slot kernel (41 280 904 o) contient uniLoader, pas directement `Image` :
 
 - chaîne `Linux version` à l'offset `15 122 568` ;
 - chaîne `uniLoader` à l'offset `41 274 827` ;
-- [`HISTORICAL-RUNTIME.md`](HISTORICAL-RUNTIME.md) indique que ce binaire est
+- `HISTORICAL-RUNTIME.md` (tag `v0.1-uniloader`) indique que ce binaire est
   identique à `work/uniLoader/uniLoader` et que l'`Image` embarquée est le
   build #35.
 
@@ -352,7 +352,7 @@ configs/a71_defconfig
 
 **Conséquence** : l'option C (chargeur de disque) n'est pas une configuration
 d'uniLoader, c'est du code nouveau. Voir
-[`DISK-BOOTLOADER.md`](DISK-BOOTLOADER.md).
+`DISK-BOOTLOADER.md` (tag `v0.1-uniloader`).
 
 ## D-018 — Données DTS de la carte SD
 

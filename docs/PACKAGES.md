@@ -5,13 +5,7 @@ s'installent avec `apk`.
 
 ## Utilisation
 
-Depuis le PC :
-
-```bash
-./scripts/a71-install.sh pkgs nano htop curl
-```
-
-Ou directement sur le téléphone (SSH) :
+Sur le téléphone, via SSH ou la console ACM :
 
 ```bash
 apk update

@@ -176,7 +176,7 @@ DTB Android : artifacts/android.dtb (en-tête, obligatoire pour sboot)
 DTB U-Boot  : sm7150-samsung-a715f.dtb (ajouté à u-boot.bin)
 Mémoire     : ${MEM_DESC}
 Environnement : ${ENV_DESC}
-Rollback    : garder dist/boot.img ou un boot.img Android d'origine.
+Rollback    : garder un boot.img Android d'origine (docs/FLASH-AND-ROLLBACK.md).
 Procédure   : docs/UBOOT-FIRST-FLASH.md
 EOF
 

@@ -9,7 +9,7 @@ téléphone.
 
 Ce document décrit l'état **avant** les corrections de cette branche. L'audit
 historique du 2026-10-22, qui décrivait la migration vers l'installateur I2,
-est conservé dans [`archive/AUDIT-2026-10-22.md`](archive/AUDIT-2026-10-22.md).
+est conservé dans `docs/archive/AUDIT-2026-10-22.md` (tag `v0.1-uniloader`).
 
 Aucun secret n'est reproduit ici. Aucune mesure matérielle nouvelle n'a été
 faite : les affirmations sur le téléphone sont soit observées dans le dépôt,
