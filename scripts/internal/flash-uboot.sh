@@ -98,11 +98,18 @@ if [ -z "$HEIMDALL" ]; then
         fi
     done
 fi
+SYSTEM_HEIMDALL=0
 if [ -z "$HEIMDALL" ]; then
     HEIMDALL=$(command -v heimdall 2>/dev/null || true)
+    SYSTEM_HEIMDALL=1
 fi
 if [ -z "$HEIMDALL" ] || [ ! -x "$HEIMDALL" ]; then
     die_code "$EXIT_DEVICE" "heimdall introuvable (lance ./build.sh --only heimdall ou installe heimdall-flash)"
+fi
+if [ "$SYSTEM_HEIMDALL" = 1 ]; then
+    warn "heimdall du systeme utilise : $HEIMDALL (compile-le avec ./build.sh --only heimdall)"
+elif [ "$HEIMDALL" = "$REPO_ROOT/dist/heimdall" ]; then
+    warn "binaire dist/heimdall deprecie : prefere build/tools/heimdall/bin/heimdall"
 fi
 
 say "image : $IMAGE"

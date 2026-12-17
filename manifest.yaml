@@ -131,6 +131,18 @@ uboot:
   integrations: uboot/configs, uboot/dts, uboot/env, uboot/patches
   validation_status: provisional
 
+# Heimdall : outil de flash USB (partition BOOT uniquement) compile depuis les
+# sources. La PR #478 amont (reset USB avant handshake) n'est pas fusionnee :
+# le patch est versionne sous tools/heimdall/patches/. Le handshake est porte
+# a 5 s par un second patch. Aucun binaire n'est vendorise.
+heimdall:
+  repository: https://github.com/Benjamin-Dobell/Heimdall
+  commit: 699549e3c661e868656147cdad35189469198f4d
+  version: v1.4.2
+  patches_csv: tools/heimdall/patches/0001-reset-usb-before-handshake.patch,tools/heimdall/patches/0002-handshake-timeout-5s.patch
+  patch_origin: PR_478_non_mergee_plus_handshake_5s_reconstruits
+  validation_status: not_tested
+
 # DTB Android : fourni par l'utilisateur (image boot Android/LineageOS de son
 # propre SM-A715F). Aucun telechargement, aucune extraction automatique.
 android_dtb:

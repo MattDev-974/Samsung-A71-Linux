@@ -61,6 +61,9 @@ git clone https://github.com/MattDev-974/Samsung-A71-Linux
 cd Samsung-A71-Linux
 ```
 
+`git clone --depth 1` suffit pour construire : l'historique complet (~170 Mo)
+n'est utile que pour consulter l'ancien chemin (tag `v0.1-uniloader`).
+
 Le chemin **U-Boot/sdboot** utilise une image disque complète
 (`work/sdcard/a71-sd.img`) : table MBR, partition `A71ROOT` ext4, noyau et DTB
 dans `/boot`, rootfs Alpine 3.22.8. U-Boot est flashé séparément sur `BOOT`.

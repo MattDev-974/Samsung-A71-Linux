@@ -11,7 +11,7 @@
 #   sudo ./build.sh --install-deps
 #
 # Etapes : deps fetch toolchain minirootfs apkbootstrap kernel base modules
-#          rootfs initramfs image dtb uboot finalize ext4 sd
+#          rootfs initramfs image dtb uboot heimdall finalize ext4 sd
 #
 # Aucun flash, aucun montage, aucun sudo sauf --install-deps.
 
@@ -50,16 +50,17 @@ Options
 
 Etapes
   deps fetch toolchain minirootfs apkbootstrap kernel base modules rootfs
-  initramfs image dtb uboot finalize ext4 sd
+  initramfs image dtb uboot heimdall finalize ext4 sd
 EOF
 }
 
 
 # --- dependances hote ---------------------------------------------------
 REQUIRED_TOOLS=(
-    bash awk sed grep tar gzip xz git make gcc bison flex bc xxd cpio curl
+    bash awk sed grep tar gzip xz git make gcc g++ bison flex bc xxd cpio curl
     python3 perl file openssl sha256sum findmnt lsblk dd
     mke2fs debugfs e2fsck dumpe2fs resize2fs sfdisk blockdev depmod
+    cmake pkg-config
 )
 missing_required() {
     local t
@@ -132,17 +133,20 @@ install_deps() {
             run_as_root apt-get update
             run_as_root apt-get install -y \
                 build-essential git bison flex bc vim-common cpio gzip xz-utils \
-                curl python3 perl file openssl e2fsprogs fdisk kmod rsync
+                curl python3 perl file openssl e2fsprogs fdisk kmod rsync \
+                cmake pkg-config libusb-1.0-0-dev zlib1g-dev
             ;;
         dnf)
             run_as_root dnf install -y \
                 gcc gcc-c++ make git bison flex bc vim-common cpio gzip xz \
-                curl python3 perl file openssl e2fsprogs util-linux kmod rsync
+                curl python3 perl file openssl e2fsprogs util-linux kmod rsync \
+                cmake pkgconf-pkg-config libusb1-devel zlib-devel
             ;;
         pacman)
             run_as_root pacman -Sy --needed --noconfirm \
                 base-devel git bison flex bc vim cpio gzip xz curl python \
-                perl file openssl e2fsprogs util-linux kmod rsync
+                perl file openssl e2fsprogs util-linux kmod rsync \
+                cmake pkgconf libusb zlib
             ;;
         *)
             die_code "$EXIT_STEP" "gestionnaire de paquets inconnu ; utilise --local-deps ou installe les outils listes"
@@ -153,7 +157,7 @@ install_deps() {
 
 STEPS=(
     deps fetch toolchain minirootfs apkbootstrap kernel base modules rootfs
-    initramfs image dtb uboot finalize ext4 sd
+    initramfs image dtb uboot heimdall finalize ext4 sd
 )
 
 FROM=""
@@ -283,6 +287,10 @@ step_inputs() {
                 "$REPO_ROOT/scripts/mkbootimg.py" "$REPO_ROOT/scripts/mkcpio.py" \
                 "$REPO_ROOT/scripts/android_boot.py" "$REPO_ROOT/artifacts/android.dtb"
             find "$REPO_ROOT/uboot" -type f 2>/dev/null
+            ;;
+        heimdall)
+            printf '%s\n' "$REPO_ROOT/manifest.yaml" "$REPO_ROOT/scripts/build-heimdall.sh"
+            find "$REPO_ROOT/tools/heimdall/patches" -type f 2>/dev/null
             ;;
         finalize) printf '%s\n' "$REPO_ROOT/scripts/internal/finalize-rootfs-boot.sh" "$REPO_ROOT/configs/rootfs-mode-policy.txt" ;;
         ext4) printf '%s\n' "$REPO_ROOT/scripts/build-rootfs-image.sh" "$REPO_ROOT/scripts/ext4-manifest.py" ;;
@@ -486,6 +494,12 @@ step_uboot() {
         "$REPO_ROOT/scripts/build-uboot.sh"
 }
 
+step_heimdall() {
+    local extra=()
+    [ "$FORCE" = 1 ] && extra+=(--force)
+    run "$REPO_ROOT/scripts/build-heimdall.sh" "${extra[@]}"
+}
+
 step_finalize() {
     run "$REPO_ROOT/scripts/internal/finalize-rootfs-boot.sh" \
         --rootfs "$ROOTFS_FUNC" \
@@ -531,6 +545,7 @@ step_output() {
         image) printf '%s\n' "$REPO_ROOT/out/Image-embedded" ;;
         dtb) printf '%s\n' "$REPO_ROOT/out/a71-headless.dtb" ;;
         uboot) printf '%s\n' "$REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot.img" ;;
+        heimdall) printf '%s\n' "$REPO_ROOT/build/tools/heimdall/bin/heimdall" ;;
         finalize) printf '%s\n' "$ROOTFS_FUNC/boot/Image-embedded" ;;
         ext4) printf '%s\n' "$REPO_ROOT/work/sdcard/A71ROOT.ext4" ;;
         sd) printf '%s\n' "$REPO_ROOT/work/sdcard/a71-sd.img" ;;

@@ -1,0 +1,22 @@
+diff --git a/heimdall/source/BridgeManager.cpp b/heimdall/source/BridgeManager.cpp
+index 1ad217c..fd0d896 100644
+--- a/heimdall/source/BridgeManager.cpp
++++ b/heimdall/source/BridgeManager.cpp
+@@ -308,7 +308,7 @@ bool BridgeManager::InitialiseProtocol(void)
+ 		Interface::PrintError("Failed to reset device!");
+ 	}
+ 
+-	if (!SendBulkTransfer(dataBuffer, 4, 1000))
++	if (!SendBulkTransfer(dataBuffer, 4, 5000))
+ 	{
+ 		Interface::PrintError("Failed to send handshake!");
+ 	}
+@@ -318,7 +318,7 @@ bool BridgeManager::InitialiseProtocol(void)
+ 
+ 	int dataTransferred = 0;
+ 
+-	int result = libusb_bulk_transfer(deviceHandle, inEndpoint, dataBuffer, 7, &dataTransferred, 1000);
++	int result = libusb_bulk_transfer(deviceHandle, inEndpoint, dataBuffer, 7, &dataTransferred, 5000);
+ 
+ 	if (result != LIBUSB_SUCCESS)
+ 	{

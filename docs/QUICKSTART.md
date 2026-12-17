@@ -15,7 +15,7 @@ sur `USERDATA`.
 - un câble USB **de données** ;
 - une carte microSD **16 Go minimum** (elle sera entièrement effacée) ;
 - le bootloader déverrouillé (`verifiedbootstate=orange`) ;
-- `heimdall` (fourni dans `dist/heimdall` ou paquet `heimdall-flash`) ;
+- `heimdall` (construit par `./build.sh`, ou paquet `heimdall-flash`) ;
 - ~15 Go d'espace libre pour les sources et les builds.
 
 ## 1. Récupérer le projet
