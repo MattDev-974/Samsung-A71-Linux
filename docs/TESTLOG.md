@@ -322,3 +322,33 @@ install.sh          # menu équivalent
 
 Restant à valider sur une **autre** carte : `--no-expand`, `--root-password`,
 `--flash-sdboot` en une seule passe, et le rollback Android.
+
+## 2026-12-17 — Validation locale hors appareil (agent)
+
+Aucun téléphone, aucun disque réel, aucun flash dans cette section. Résultats
+reproductibles sur l'hôte de développement.
+
+| Commande | Résultat |
+|---|---|
+| `bash tests/hardening/run-tests.sh` | 28 réussites, 0 échec |
+| `bash tests/uboot/run-tests.sh` | 15 réussites, 0 échec (images locales présentes) |
+| `shellcheck -x` sur tous les `*.sh` suivis, `install.sh`, `build.sh` | 0 diagnostic |
+| `bash -n` sur les mêmes fichiers | OK |
+| `python3 -m py_compile scripts/*.py scripts/internal/*.py` | OK |
+| `./scripts/check-no-blobs.sh` | OK, seule exception `artifacts/android.dtb` |
+| `python3 scripts/check-doc-links.py` | 0 lien mort |
+| `./scripts/repro-check.sh` | `dtb` et `base` identiques ; `ext4` et `sd` différents (horodatages, exception connue) |
+| `./scripts/clean-clone-build.sh --quick --ref feature/disk-bootloader` | base 3.22.8 construite depuis un clone vierge (18 Mo) |
+| `./build.sh --only rootfs/ext4/sd --force` | OK ; image vérifiée par `check-sd-image.py` |
+| `debugfs` sur l'image | `/init -> /sbin/init`, `a71-console` en 0755 avec `getty`, `/etc/securetty` présent |
+
+Non exécuté dans cet environnement (à faire en CI ou sur appareil) :
+
+- `tests/installer-e2e/run-tests.sh` : pas de root/sudo ni de `/dev/loop-control` ;
+- `./build.sh --only heimdall` : `libusb-1.0-0-dev` absent ;
+- build complet noyau/U-Boot : `bison`/`flex` absents ;
+- T-A à T-K : tâches humaines, voir `docs/A-TESTER.md`.
+
+**Changement de comportement** : la console ACM demande désormais un `login`
+root (mot de passe défini à l'installation). Le test T-C doit être refait ; le
+journal du 2026-12-17 ci-dessus décrit l'ancien comportement (`sh -i`).

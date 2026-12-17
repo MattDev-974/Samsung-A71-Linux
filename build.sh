@@ -570,7 +570,10 @@ for i in $(seq "$START" "$END"); do
             say "[$((i + 1))/${#STEPS[@]}] $step : deja present, entrees inchangees ($out)"
             continue
         fi
-        say "[$((i + 1))/${#STEPS[@]}] $step : entrees modifiees, reconstruction"
+        # Entrees modifiees : forcer cette etape et les suivantes, sinon un
+        # script peut reutiliser sa sortie existante sans la reconstruire.
+        FORCE=1
+        say "[$((i + 1))/${#STEPS[@]}] $step : entrees modifiees, reconstruction forcee"
     fi
     say "[$((i + 1))/${#STEPS[@]}] $step"
     # Sous-shell autonome avec set -e : un appel dans une condition (if, ||)

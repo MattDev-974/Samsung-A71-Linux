@@ -302,6 +302,17 @@ fi
 reread_partitions() {
     partprobe "$DEVICE" >/dev/null 2>&1 || true
     blockdev --rereadpt "$DEVICE" >/dev/null 2>&1 || true
+    # Loop (tests e2e) : le noyau ne relit pas toujours la table via partprobe.
+    if command -v partx >/dev/null 2>&1; then
+        partx -u "$DEVICE" >/dev/null 2>&1 || true
+    fi
+    case "$DEVICE" in
+        /dev/loop*)
+            if command -v losetup >/dev/null 2>&1; then
+                losetup -c "$DEVICE" >/dev/null 2>&1 || true
+            fi
+            ;;
+    esac
     sleep 1
     local i
     for i in $(seq 1 30); do
