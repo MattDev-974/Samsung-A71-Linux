@@ -232,7 +232,23 @@ out/linux-boot/boot-linux-display-test.img    (écran + USB)
 out/linux-boot/boot-linux-headless-dist.img   (headless + USB)
 ```
 
-Tests `fastboot boot` à faire.
+Test `boot-linux-display-test.img` : kernel panic « unable to mount rootfs ».
+Cause probable : le script `/init` de l'initramfs ne cherche que
+`/dev/mmcblk1*` et `/dev/mmcblk2*`, alors que la carte peut être
+`/dev/mmcblk0` avec ce noyau.
+
+Initramfs corrigé : scan de `/dev/mmcblk*p*` et `/dev/mmcblk*`, montage de
+la première partition ext4 contenant `/etc/alpine-release` ou `/init`, et
+affichage des block devices dans `/dev/kmsg` si rien n'est trouvé.
+
+Nouvelles images :
+
+```text
+out/linux-boot/boot-linux-display-fixed.img   (écran + USB)
+out/linux-boot/boot-linux-headless-fixed.img  (headless + USB)
+```
+
+Tests à faire.
 
 ## Conclusions
 
