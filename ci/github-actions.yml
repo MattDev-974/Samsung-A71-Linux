@@ -1,8 +1,10 @@
-# Copie de reference du workflow CI. GitHub exige la permission
-# 'workflows' pour pousser .github/workflows/ci.yml ; le jeton utilise
-# pendant le developpement ne l'avait pas. Pour l'activer :
-#   ./scripts/install-ci-workflow.sh
-# puis commit de .github/workflows/ci.yml avec un jeton autorise.
+# Copie de reference du workflow CI.
+#
+# Le jeton utilise pendant le developpement n'a pas la permission GitHub
+# `workflows` : .github/workflows/ci.yml ne peut pas etre pousse par l'agent.
+# Un mainteneur doit copier ce fichier dans .github/workflows/ci.yml (voir
+# ci/README.md). Tant que ce n'est pas fait, les checks GitHub utilisent
+# l'ancien workflow et echouent sur les fichiers uniLoader supprimes.
 
 name: CI
 
@@ -29,15 +31,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-      - name: ShellCheck (aucun diagnostic toléré)
+      - name: ShellCheck (aucun diagnostic tolere)
         run: |
-          shellcheck -x scripts/*.sh scripts/internal/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          mapfile -t scripts < <(git ls-files '*.sh' | grep -v '^vendor/')
+          shellcheck -x "${scripts[@]}" install.sh build.sh
           shellcheck -x -s sh base/init base/sbin/a71-system \
             base/usr/local/bin/wifi-connect base/usr/local/sbin/usb-gadget.sh \
             initramfs/init base/etc/init.d/* base/etc/local.d/*
       - name: Syntaxe bash
         run: |
-          bash -n scripts/*.sh scripts/internal/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          mapfile -t scripts < <(git ls-files '*.sh' | grep -v '^vendor/')
+          bash -n "${scripts[@]}" install.sh build.sh
       - name: Syntaxe POSIX des scripts embarques
         run: |
           for f in base/init base/sbin/a71-system base/usr/local/bin/wifi-connect \
@@ -46,38 +50,27 @@ jobs:
           done
       - name: Syntaxe Python
         run: |
-          python3 -m py_compile installer.py scripts/*.py scripts/internal/*.py
+          python3 -m py_compile scripts/*.py scripts/internal/*.py
       - name: Aucun blob Samsung/Qualcomm versionne
         run: |
           ./scripts/check-no-blobs.sh
-      - name: Aide de l'installateur
+      - name: Aide des points d'entree
         run: |
           ./install.sh --help
-          ./scripts/a71-install.sh --help
-          ./scripts/a71-setup.sh --help
+          ./install.sh sd --help
+          ./install.sh flash --help
+          ./build.sh --help
 
-  installer-tests:
-    name: Contrat CLI, --dry-run et garde-fous disque
+  unit-tests:
+    name: Garde-fous, installateur et validateur U-Boot
     runs-on: ubuntu-latest
     needs: lint
     steps:
       - uses: actions/checkout@v4
-      - name: Installer PyYAML
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y python3-yaml
-      - name: Tests de l'installateur I2
-        run: |
-          bash tests/installer/run-tests.sh
       - name: Tests --dry-run et garde-fous disque (hermetiques)
-        run: |
-          bash tests/hardening/run-tests.sh
-      - name: Prediagnostic et plan sans ecriture
-        run: |
-          tmp=$(mktemp -d)
-          A71_LOG_DIR="$tmp" ./install.sh --check
-          A71_NO_WRITE=1 A71_LOG_DIR="$tmp" ./install.sh --dry-run --profile server
-          A71_NO_WRITE=1 A71_LOG_DIR="$tmp" ./install.sh --dry-run --profile desktop-local
+        run: bash tests/hardening/run-tests.sh
+      - name: Validateur d'image U-Boot
+        run: bash tests/uboot/run-tests.sh
 
   base-build:
     name: Base Alpine x86_64 reproductible

@@ -5,8 +5,8 @@
 # build-rootfs-functional.sh - rootfs fonctionnel Alpine aarch64 a partir de
 #                              work/rootfs/rootfs-with-modules (jamais modifie).
 #
-# Ce script est le successeur du script legacy scripts/build-rootfs.sh, qu'il ne
-# remplace pas et ne modifie pas.
+# Ce script remplace l'ancien chemin uniLoader (archive/main-uniloader) : aucun
+# chroot, aucun binaire aarch64 execute.
 #
 # Aucun chroot, montage, QEMU, proot, sudo ; aucun binaire aarch64 execute.
 # Les paquets sont installes par apk x86_64 authentifie, signatures verifiees

@@ -86,7 +86,7 @@ export ARCH=arm64 CROSS_COMPILE="$TC"
 command -v bc >/dev/null 2>&1 || export PATH="$ROOT/build/tools/bcroot/usr/bin:$PATH"
 
 # Config par defaut : la config A71 connue bonne (ecran + USB/PHY en dur),
-# celle du noyau de dist/boot.img. A71_KERNEL_CONFIG permet d'en choisir une
+# extraite de l'ancien boot.img (tag v0.1-uniloader). A71_KERNEL_CONFIG permet d'en choisir une
 # autre ; sans fichier A71, on retombe sur pmaports + a71-extra.
 A71_CONFIG="$ROOT/configs/a71-kernel.config"
 CONFIG_FILE=${A71_KERNEL_CONFIG:-$A71_CONFIG}
@@ -149,7 +149,7 @@ cp "$KOUT/arch/arm64/boot/dts/qcom/sm7150-samsung-a715f.dtb" "$ROOT/out/dtb"
 cp "$KOUT/.config" "$ROOT/out/kernel.config"
 
 # Bake the console/misc kernel command line into the device tree as well: the
-# uniLoader path ignores the boot.img cmdline (it uses its own embedded DTB).
+# DTB embarquee est la source de verite pour la console du noyau.
 export PATH="$KOUT/scripts/dtc:$PATH"
 python3 "$ROOT/scripts/dtb-bootargs.py" "$ROOT/out/dtb" \
     "console=tty0 console=ttyMSM0,115200n8 consoleblank=0 loglevel=7"

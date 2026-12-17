@@ -221,7 +221,7 @@ run_preflight() {
     done
 
     if a71_dir_has_entries "$REPO_ROOT/dist"; then
-        pf_warn "dist/ contient des artefacts legacy non reproductibles (la nouvelle chaine ne les utilise pas)"
+        pf_warn "dist/ contient des artefacts regeneres par build.sh (ne pas les considerer comme une source)"
     fi
 
     # --- resume ------------------------------------------------------------

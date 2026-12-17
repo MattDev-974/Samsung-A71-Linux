@@ -2,7 +2,7 @@
 # shellcheck shell=bash
 #
 # merge-kernel-config.sh - fusion Kconfig REELLE (base + fragment -> olddefconfig)
-#                         SANS compiler Image, modules, DTB ni uniLoader.
+#                         SANS compiler Image, modules ni DTB.
 #
 # Usage :
 #   ./scripts/merge-kernel-config.sh \

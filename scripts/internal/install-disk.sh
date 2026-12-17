@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # shellcheck shell=bash
 #
-# a71-disk-install.sh - installateur SD du chemin U-Boot/sdboot.
+# install-disk.sh - ecriture d'une image SD du chemin U-Boot/sdboot.
 #
 # Ecrit work/sdcard/a71-sd.img sur une carte amovible, applique la
 # configuration (nom d'hote, fuseau, cle SSH root), etend A71ROOT a toute la
 # carte, puis peut flasher U-Boot sdboot sur la partition BOOT du telephone.
 #
-#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX
-#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX --hostname a71 \
+#   sudo ./install.sh sd --device /dev/sdX
+#   sudo ./install.sh sd --device /dev/sdX --hostname a71 \
 #        --timezone Europe/Paris --ssh-key ~/.ssh/id_ed25519.pub
-#   sudo ./scripts/a71-disk-install.sh --device /dev/sdX --flash-sdboot
-#   ./scripts/a71-disk-install.sh --device /dev/sdX --dry-run
+#   sudo ./install.sh sd --device /dev/sdX --flash-sdboot
+#   ./install.sh sd --device /dev/sdX --dry-run
 #
 # La carte est TOTALEMENT effacee. Le script refuse un disque non amovible,
 # le disque systeme, une partition montee ou un swap.
@@ -23,8 +23,13 @@ set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
-export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
-export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+# Outils hote construits par le projet (sfdisk, depmod...). Le crochet
+# A71_INSTALL_NO_HOST_PATH=1 est reserve aux tests hermetiques : il laisse
+# le PATH du test (bouchons) intact.
+if [ "${A71_INSTALL_NO_HOST_PATH:-0}" != 1 ]; then
+    export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
+    export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+fi
 PROG=${A71_INSTALL_PROG:-$(basename "$0")}
 
 # shellcheck source=scripts/lib/disk-guard.sh

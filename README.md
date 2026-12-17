@@ -45,12 +45,12 @@ Les points à confirmer sur un vrai téléphone sont listés dans
 - le bootloader du téléphone **déverrouillé** (`verifiedbootstate=orange`) ;
 - les droits root sur le PC pour écrire la carte et flasher (ou `sudo`) ;
 - ~2 Go d'espace libre sur le PC ;
-- Heimdall : `dist/heimdall` fourni, ou le paquet `heimdall-flash` de la
-  distribution.
+- Heimdall : construit par `./build.sh` (ou le paquet `heimdall-flash` de la
+  distribution).
 
-Aucun fichier de firmware Samsung n'est nécessaire pour le profil serveur.
-Le profil `desktop-local` demande un firmware fourni localement (jamais
-committé).
+Aucun fichier de firmware Samsung n'est nécessaire pour le rootfs serveur.
+Les options bureau (`docs/DESKTOP-*.md`) peuvent demander un firmware fourni
+localement, jamais committé.
 
 ## Installation pas à pas
 
@@ -289,12 +289,12 @@ Détails et limites : [`docs/AUDIT.md`](docs/AUDIT.md).
 - [QUICKSTART](docs/QUICKSTART.md) — version courte
 - [BUILD](docs/BUILD.md) — construction et couches
 - [REPRODUCIBILITY](docs/REPRODUCIBILITY.md) — versions figées et rebuild
-- [PROFILES](docs/PROFILES.md) — profils de l'installateur I2
 - [USB-SSH](docs/USB-SSH.md) — réseau USB et SSH
 - [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) — pannes connues
 - [A-TESTER](docs/A-TESTER.md) — ce qui reste à valider sur le téléphone
 - [DECOUVERTES](docs/DECOUVERTES.md) — journal des faits techniques vérifiés
-- [DISK-BOOTLOADER](docs/DISK-BOOTLOADER.md) — étude d'un chargeur de disque (expérimental)
+- [DISK-BOOTLOADER-HW](docs/DISK-BOOTLOADER-HW.md) — données matérielles de la carte SD
+- [HISTORIQUE](docs/HISTORIQUE.md) — abandon de l'ancien chargeur
 - [UBOOT-PORT](docs/UBOOT-PORT.md) — chargeur U-Boot pour le A71 (prototype)
 - [AUDIT](docs/AUDIT.md) — audit du dépôt et risques
 

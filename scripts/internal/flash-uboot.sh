@@ -3,8 +3,8 @@
 #
 # flash-uboot.sh - flashe U-Boot sdboot sur la partition BOOT du telephone.
 #
-#   sudo ./scripts/flash-uboot.sh
-#   sudo ./scripts/flash-uboot.sh --image out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
+#   sudo ./install.sh flash
+#   sudo ./install.sh flash --image out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
 #
 # Le telephone doit etre en Download mode (Volume Haut + Bas + USB).
 # Aucune autre partition n'est touchee.
@@ -57,7 +57,7 @@ while [ $# -gt 0 ]; do
 done
 
 IMAGE=${IMAGE:-"$REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img"}
-[ -f "$IMAGE" ] || die_code "$EXIT_IMAGE" "image U-Boot absente : $IMAGE (lance scripts/build-all.sh --only uboot)"
+[ -f "$IMAGE" ] || die_code "$EXIT_IMAGE" "image U-Boot absente : $IMAGE (lance ./build.sh --only uboot)"
 [ ! -L "$IMAGE" ] || die_code "$EXIT_IMAGE" "image est un lien symbolique : $IMAGE"
 
 HEIMDALL=$(command -v heimdall 2>/dev/null || true)

@@ -3,7 +3,7 @@
 
 The Samsung bootloader only accepts a boot.img whose dtb section is the
 *Android* device tree (from the stock or LineageOS boot image).  A mainline
-DTB there makes sboot fall back to Download mode, which is why uniLoader must
+DTB there makes sboot fall back to Download mode, which is why the historical loader had to
 carry the mainline DTB internally instead.
 
 Usage:
