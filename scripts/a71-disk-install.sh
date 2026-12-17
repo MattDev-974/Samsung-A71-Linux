@@ -279,7 +279,7 @@ fi
 a71_dg_echo "mount -t ext4 $PART <tmp> puis configuration"
 if [ "$DRY_RUN" != 1 ]; then
     MNT=$(mktemp -d /tmp/a71-sd-mnt-XXXXXXXX) || die_code "$EXIT_CONFIG" "point de montage impossible"
-    # shellcheck disable=SC2317 # appelee par le trap EXIT
+    # shellcheck disable=SC2317,SC2329 # appelee par le trap EXIT
     cleanup_mnt() {
         umount "$MNT" 2>/dev/null || true
         rmdir "$MNT" 2>/dev/null || true
