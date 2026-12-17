@@ -122,5 +122,5 @@ qui :
 3. s'arrête (boucle ou reboot), **sans charger de noyau**.
 
 Si les registres se lisent, on ajoute les horloges. Si ce n'est pas le cas, il
-faut d'abord RPMh/GCC. Chaque étape doit rester une image séparée, avec
-`dist/boot.img` prêt à reflasher.
+faut d'abord RPMh/GCC. Chaque étape doit rester une image séparée, avec une
+sauvegarde de `BOOT` prête à reflasher.

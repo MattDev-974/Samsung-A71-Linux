@@ -1,48 +1,45 @@
 # Flash et rollback
 
-Le build normal ne flashe jamais. Utiliser :
+Le build normal ne flashe **jamais**. Le seul flash supporté est U-Boot sur
+`BOOT` :
 
-```sh
-./install.sh --print-flash-command IMAGE
+```bash
+# 1. sauvegarder BOOT (obligatoire en pratique, voir plus bas)
+# 2. flasher
+sudo ./install.sh flash --boot-backup ~/boot-backup.img
 ```
 
-Le mode `--flash-local-boot` vérifie image privée, hash, recovery, PIT,
-Heimdall, Download mode, BOOT, taille <= 67108864 et confirmation humaine.
-Il n’exécute pas de flash en I2.
+`install.sh flash` :
+
+- valide l'image avec `scripts/check-uboot-image.py` (contrat `sboot`) ;
+- refuse toute image invalide avant d'appeler Heimdall ;
+- exige une sauvegarde `BOOT` existante (`--boot-backup`), sinon demande de
+  taper `SANS-SAUVEGARDE` en plus de `FLASH` ;
+- n'écrit que `BOOT` : jamais `RECOVERY`, `DTBO`, `VBMETA`, `SUPER` ou
+  `USERDATA`.
 
 Cible unique :
 
 ```text
-sudo heimdall flash --BOOT IMAGE
+heimdall flash --BOOT IMAGE
 ```
 
-Jamais RECOVERY, DTBO, VBMETA, SUPER ou USERDATA. Fastboot n’est pas utilisé.
+Le binaire utilisé est `build/tools/heimdall/bin/heimdall` (compilé par
+`./build.sh --only heimdall`), sinon le `heimdall` du système avec un
+avertissement.
 
-Rollback validé :
+## Image U-Boot
 
-```text
-boot-ipv6-HISTORICAL.img
-04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e
-PIT 0aec58fc7b6caf742ed952852e1d0c00bc2e751a18aa89a8eaafb6b42dc5e151
-```
-
-Aucun flash n’a été exécuté en I2.
-
-## Image U-Boot candidate (`feature/disk-bootloader`)
-
-Le candidat U-Boot utilise la même cible (`--BOOT`) mais a sa propre
-procédure, car le premier contact doit se faire sans écran et avec une
-sauce de logs USB :
-
+- image : `out/uboot/sdboot/boot-uboot-sdboot.img` ;
+- statut : `out/uboot/sdboot/STATUS.txt` (validée appareil le 2026-12-17) ;
 - procédure détaillée : [`UBOOT-FIRST-FLASH.md`](UBOOT-FIRST-FLASH.md) ;
-- image recommandée : variante `debug` ;
-- validation obligatoire avant flash :
-  `python3 scripts/check-uboot-image.py --image IMG --variant debug` ;
-- logs après démarrage : `fastboot oem console` puis `scripts/uboot-diag.sh` ;
-- rollback : la sauvegarde de `BOOT` réalisée avant le flash, sinon
-  `dist/boot.img` (`04dfd202…`).
+- logs après démarrage : `fastboot oem console` puis `scripts/uboot-diag.sh`.
 
-Ne pas flasher le candidat U-Boot sans sauvegarde de la partition `BOOT`.
+Historique : le rollback Android de l'ancien chemin utilisait l'image
+`boot-ipv6-HISTORICAL.img` (`04dfd202…`, PIT `0aec58fc…`), conservée via le
+tag `v0.1-uniloader`. Ne pas s'en servir comme sauvegarde de ce dépôt.
+
+Ne pas flasher `BOOT` sans sauvegarde.
 
 ## Sauvegarde de `BOOT` avant tout flash (obligatoire en pratique)
 

@@ -59,14 +59,9 @@ lancé en secours (sans bloquer le service `local`).
 
 ## Installation
 
-L'assistant `scripts/a71-setup.sh` propose « OpenRC » et dépose
-`a71-openrc-setup.sh`, exécuté au premier démarrage. Pour une machine déjà
-installée :
-
-```bash
-scp scripts/a71-openrc-setup.sh root@172.16.42.1:/root/
-ssh root@172.16.42.1 'sh /root/a71-openrc-setup.sh'
-```
+Le rootfs construit par `./build.sh` inclut déjà OpenRC et les services
+`a71-*` (USB, réseau, route, horloge, console). Aucun assistant séparé n'est
+nécessaire : `install.sh sd` active les liens d'exécution dans l'image.
 
 ## Vérifications
 

@@ -1,3 +1,7 @@
+> Audit historique du chemin uniLoader (2026-10). Les constats encore
+> pertinents ont été traités ou suivis dans `docs/ROADMAP-PROMOTION-MAIN.md`.
+> L'ancien code est accessible via le tag `v0.1-uniloader`.
+
 # Audit du dépôt Samsung-A71-Linux
 
 **Date de l'audit** : 2026-12-12

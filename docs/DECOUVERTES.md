@@ -155,8 +155,8 @@ Un kernel de 41 280 904 o (≈ 39,4 Mio) chargé à `0x8000` couvrirait le ramdi
 (`0x1000000`) et le DTB (`0x1f00000`). Ces champs ne peuvent donc pas être des
 adresses physiques absolues telles quelles.
 
-`manifest.yaml` les classe en `boot_image.legacy_observed` ;
-`boot_image.validated.*` reste `TODO_VERIFIER`.
+`manifest.yaml` les classait en `boot_image.legacy_observed` ;
+`boot_image.validated.*` a été rempli le 2026-12-17 depuis l'image validée.
 
 **Conséquence** : ne jamais calculer une adresse runtime à partir de ces
 valeurs.
