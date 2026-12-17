@@ -178,9 +178,36 @@ out/linux-boot/initramfs.cpio.gz  15 428 599 o
 out/linux-boot/boot-linux-test.img 56 807 424 o
 ```
 
-Test prévu : `fastboot boot boot-linux-test.img` (boot RAM, sans écrire sur
-`BOOT` ni sur la SD). Si le noyau démarre, l'initramfs monte `/dev/mmcblk2p1`
-et fait `switch_root` vers le rootfs Alpine.
+Test RAM effectué avec `boot-linux-test.img` : Linux démarre, avec la
+bannière uniLoader avant (le payload extrait de `dist/boot.img` est
+uniLoader). Le rootfs Alpine est atteint.
+
+Inventaire `sm7150-mainline` (2026-12-17) :
+
+- `linux` : SM7150 upstream, **pas de DTS A71** ;
+- `u-boot` : clocks/pinctrl SM7150, **pas de DTS A71**, et toujours
+  `pin_count=126` + dequeue fastboot inconditionnel ;
+- `downstream-fdt/fdt-sm-a715f` : FDT stock A71 ; mémoire
+  `0x80000000` + 2 Gio et `0x100000000` + `0xfcb00000`, exactement `safe` ;
+- `nightly-builds` : Xiaomi uniquement ; `pmaports` : pas de device A71.
+
+Noyau propre construit depuis `WiiPlayer2/linux-sm7150` @
+`5d80fcdb…` :
+
+```text
+out/Image          23 572 992 o, 6.18.0-rc1-a71+
+out/dtb                86 Ko
+out/kernel.config      226 Ko
+```
+
+Le vermagic du noyau (`6.18.0-rc1-a71+ SMP preempt mod_unload aarch64`)
+correspond aux modules du rootfs. Image de test RAM sans uniLoader :
+
+```text
+out/linux-boot/boot-linux-clean-test.img  39 100 416 o
+```
+
+Test `fastboot boot` à faire.
 
 ## Conclusions
 

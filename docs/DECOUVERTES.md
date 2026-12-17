@@ -62,6 +62,7 @@ Règles :
 | D-025 | `oem console` : boucle DWC3 et overflow du buffer | [V] [N] |
 | D-026 | pinctrl SM7150 : `sdc2_data` absent de la table | [V] [N] |
 | D-027 | `dist/boot.img` contient noyau 6.18 + DTB + initramfs | [V] [N] |
+| D-028 | FDT downstream stock A71 : confirmation mémoire/SD/USB | [V] |
 
 ---
 
@@ -491,7 +492,8 @@ de l'en-tête reste inutilisable comme source mémoire (son `/memory` est vide).
 
 - `safe` : **validé sur appareil**, `bdinfo` montre les deux banques
   (`0x80000000` + 2 Gio, `0x100000000` + `0xfcb00000`) et `relocaddr =
-  0x1fc8a9000` ;
+  0x1fc8a9000` ; le FDT downstream stock (`fdt-sm-a715f`) déclare
+  **exactement les mêmes deux banques** (D-028) ;
 - `debug` : `fdt print /memory` doit rester vide, `bdinfo` doit annoncer la
   taille réelle lue dans SMEM.
 
@@ -633,6 +635,40 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-028 — FDT downstream stock A71 : confirmation mémoire/SD/USB
+
+**Confiance : [V]** — FDT lu depuis
+`sm7150-mainline/downstream-fdt`, fichier `fdt-sm-a715f` (564 883 o),
+2026-12-17.
+
+Le FDT stock du SM-A715F (`model = "Samsung A71 PROJECT Rev0.6"`) confirme :
+
+- **mémoire** : `reg = <0x0 0x80000000 0x0 0x80000000
+  0x1 0x0 0x0 0xfcb00000>` — exactement les deux banques de la variante
+  `safe` (2 Gio + ~3,95 Gio, haut de RAM réservé) ;
+- **carte SD** : `sdhci@8804000`, bus 4 bits, horloges jusqu'à 200 MHz,
+  alimentation 2,95 V ; notre `safe` reste conservateur (`no-1-8-v`,
+  50 MHz), ce qui fonctionne avec la carte testée ;
+- **USB3/DP** : `phy@88e8000` en `status = "disabled"`, ce qui confirme
+  qu'il ne faut pas le mettre dans `phys` côté U-Boot (D-023) ;
+- **écran** : `cont_splash_region@9c000000` (0x1700000, 23 Mio) alors que
+  `simple-framebuffer` n'utilise que `0x9e3400` (1080×2400×32) ;
+- **boutons** : `gpio_keys/vol_up` ; le reste passe par le PMIC (PON).
+
+Inventaire `sm7150-mainline` au 2026-12-17 :
+
+| Dépôt | Utilité pour l'A71 |
+|---|---|
+| `linux` | SM7150 upstream, **pas de DTS A71** ; le DTS A71 reste dans `WiiPlayer2/linux-sm7150` |
+| `u-boot` | SM7150 clocks/pinctrl, **pas de DTS A71** ; toujours `pin_count=126` et dequeue fastboot inconditionnel, donc nos patches restent nécessaires |
+| `downstream-fdt` | **référence stock A71** (mémoire, SD, USB, écran) |
+| `nightly-builds` | Xiaomi uniquement, pas d'A71 |
+| `pmaports` | paquet générique `sm7150`, pas de device Samsung A71 |
+
+Conclusion : le choix de source (noyau `WiiPlayer2/linux-sm7150`, U-Boot
+upstream + patches locaux) reste le bon ; le FDT downstream valide la carte
+mémoire et l'USB2-only.
 
 ## D-027 — `dist/boot.img` contient noyau 6.18 + DTB + initramfs
 

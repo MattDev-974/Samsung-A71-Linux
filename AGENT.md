@@ -38,6 +38,8 @@ au headless.
 | Pinctrl carte SD | **erreur de boot disparue ; carte SD à tester** |
 | Carte SD | **validée** : SA32G, 28,9 Gio, 50 MHz, 4-bit |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
+| Noyau propre (sans uniLoader) | **construit** (`out/Image`, 6.18.0-rc1-a71+) |
+| Image de test RAM propre | **prête**, test appareil à faire |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |
@@ -98,6 +100,7 @@ scripts/build-uboot.sh         build U-Boot + boot.img candidat
 scripts/check-uboot-image.py   validateur image avant flash
 scripts/uboot-diag.sh          logs fastboot + diagnostics lecture seule
 scripts/extract-linux-boot.py  extrait Image + DTB + initramfs de dist
+scripts/build-kernel.sh        noyau épinglé → out/Image + out/dtb
 uboot/configs/a71.config       fragment de config
 uboot/env/a71-fastboot.env     env headless (fastboot au boot)
 uboot/patches/                 patches U-Boot (DWC3, D-025)
@@ -284,4 +287,8 @@ cat out/uboot/safe/header.txt
   oublie `sdc2_data` (D-026) ; patch. Image `safe` reconstruite.
 - 2026-12-17 : carte SD validée (SA32G, 28,9 Gio, 4-bit/50 MHz), rootfs
   ext4 de 1 Gio. `dist/boot.img` contient le noyau 6.18 + DTB + initramfs
-  (D-027) ; extracteur ajouté, image de boot RAM prête pour `fastboot boot`.
+  (D-027) ; extracteur ajouté. Boot RAM réussi via `fastboot boot` (bannière
+  uniLoader, puis Alpine). FDT stock `sm7150-mainline/downstream-fdt`
+  confirme la mémoire (D-028). Noyau propre construit depuis
+  `WiiPlayer2/linux-sm7150` @ `5d80fcdb…` (6.18.0-rc1-a71+, vermagic
+  compatible) ; image `boot-linux-clean-test.img` à tester.
