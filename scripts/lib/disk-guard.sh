@@ -147,7 +147,8 @@ Branche la carte via un lecteur USB, ou verifie le peripherique avec :
 # Confirmation forte : l'utilisateur doit taper exactement le chemin.
 a71_dg_confirm() {
     _dg_dev=$1
-    printf 'Pour confirmer, tape exactement %s : ' "$_dg_dev" >&2
+    printf '\nATTENTION : %s sera entierement efface.\n' "$_dg_dev" >&2
+    printf 'Pour confirmer, tape exactement %s puis Entree : ' "$_dg_dev" >&2
     IFS= read -r _dg_answer || a71_dg_die "confirmation impossible (entree standard fermee)"
     [ "$_dg_answer" = "$_dg_dev" ] ||
         a71_dg_die "confirmation refusee (saisie differente de $_dg_dev)"
