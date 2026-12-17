@@ -131,23 +131,6 @@ uboot:
   integrations: uboot/configs, uboot/dts, uboot/env, uboot/patches
   validation_status: provisional
 
-# Chargeur : PR 130 « board: Add support for Samsung Galaxy A71 », FUSIONNEE.
-# Reference epinglee = commit de fusion (atteignable depuis master), la tete de
-# PR est conservee comme provenance. La licence est RAPPORTEE par l'API GitHub
-# (licence du depot), son statut SPDX exact n'est pas tranche.
-uniloader:
-  repository: https://github.com/ivoszbg/uniLoader
-  pull_request: 130
-  pr_head: b253dc48f9d297786df60d4389552752ccfb65da
-  commit: 4c626a73cc38308227b5c28e75558b3da574312b
-  defconfig: configs/a71_defconfig
-  board_file: board/samsung/board-a71.c
-  license_reported: GPL-2.0
-  license_origin: github_api
-  license_spdx_status: TODO_VERIFIER
-  signature_status: unsigned
-  validation_status: provisional
-
 # DTB Android : fourni par l'utilisateur (image boot Android/LineageOS de son
 # propre SM-A715F). Aucun telechargement, aucune extraction automatique.
 android_dtb:
@@ -188,16 +171,6 @@ boot_image:
     dtb_addr: TODO_VERIFIER
     cmdline: TODO_VERIFIER
     boot_partition_size: TODO_VERIFIER
-  legacy_observed:
-    origin: ancien scripts/mkbootimg.py et ancien dist/boot.img
-    status: historique, non valide pour le nouveau pipeline
-    header_version: 2
-    page_size: 4096
-    kernel_addr: 0x8000
-    ramdisk_addr: 0x1000000
-    tags_addr: 0x100
-    dtb_addr: 0x1f00000
-    cmdline: console=tty0 console=ttyMSM0,115200n8 consoleblank=0 loglevel=7
 
 # Politique USB : le reseau USB n'est PAS garanti avant le montage de la
 # racine (aucun contrat d'inclusion des modules dans l'initramfs).
