@@ -107,15 +107,23 @@ if [ -f "$ROOT/build/uboot-build/u-boot.dtb" ]; then
     make_image "$TMP/fake-kernel" "$ROOT/build/uboot-build/u-boot.dtb" "$TMP/bad-dtb-section.img"
     expect_fail "DTB Android remplace par un DTB U-Boot" "section dtb !=" \
         python3 "$CHECK" --image "$TMP/bad-dtb-section.img"
-
-    printf 'U-Boot 2026.01 factice\n' >"$TMP/no-env-kernel"
-    cat "$ROOT/build/uboot-build/u-boot.dtb" >>"$TMP/no-env-kernel"
-    make_image "$TMP/no-env-kernel" "$ANDROID_DTB" "$TMP/no-env.img"
-    expect_fail "environnement headless absent" "environnement headless absent" \
-        python3 "$CHECK" --image "$TMP/no-env.img"
 else
     skip "DTB Android remplace (build U-Boot absent)"
-    skip "environnement headless absent (build U-Boot absent)"
+fi
+
+# Pour tester l'absence d'environnement headless, il faut un DTB de variante
+# debug/safe ; on l'extrait de l'image safe si elle existe.
+SAFE_IMG="$ROOT/out/uboot/safe/boot-uboot-safe-UNTESTED.img"
+if [ -f "$SAFE_IMG" ]; then
+    python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(); ks=struct.unpack_from("<I",d,8)[0]; k=d[4096:4096+ks]; i=k.rfind(b"\xd0\x0d\xfe\xed"); t=struct.unpack_from(">I",k,i+4)[0]; open(sys.argv[2],"wb").write(k[i:i+t])' \
+        "$SAFE_IMG" "$TMP/safe.dtb"
+    printf 'U-Boot 2026.01 factice\n' >"$TMP/no-env-safe-kernel"
+    cat "$TMP/safe.dtb" >>"$TMP/no-env-safe-kernel"
+    make_image "$TMP/no-env-safe-kernel" "$ANDROID_DTB" "$TMP/no-env-safe.img"
+    expect_fail "environnement headless absent" "environnement headless absent" \
+        python3 "$CHECK" --image "$TMP/no-env-safe.img"
+else
+    skip "environnement headless absent (image safe absente)"
 fi
 
 section "4. Images construites (si presentes)"

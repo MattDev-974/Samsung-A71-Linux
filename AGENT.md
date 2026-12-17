@@ -32,6 +32,9 @@ au headless.
 | Environnement headless (fastboot au boot) | **ajouté** |
 | Validateur d'image avant flash | **ajouté, testé** |
 | Outil de diagnostic fastboot | **ajouté** |
+| Premier contact USB réel | **validé** (`18d1:4ee0`, 2026-12-17) |
+| `oem console` fiable | **patch DWC3 + buffer 64 Kio, à revalider** |
+| Pinctrl carte SD | **patch `sdc2_data` (D-026), à revalider avec carte** |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
@@ -94,6 +97,7 @@ scripts/check-uboot-image.py   validateur image avant flash
 scripts/uboot-diag.sh          logs fastboot + diagnostics lecture seule
 uboot/configs/a71.config       fragment de config
 uboot/env/a71-fastboot.env     env headless (fastboot au boot)
+uboot/patches/                 patches U-Boot (DWC3, D-025)
 uboot/dts/a71-uboot-debug.dtsi console USB minimale
 uboot/dts/a71-uboot-safe.dtsi  USB + carte SD
 scripts/collect-sd-hardware.sh collecte lecture seule sur téléphone
@@ -157,7 +161,13 @@ désactivés (`uboot/configs/a71.config`) pour éviter `gnutls`.
   `check-uboot-image.py` ;
 - `debug` et `safe` embarquent `uboot/env/a71-fastboot.env` :
   `preboot` vide, `bootcmd=run fastboot`, deux boutons de menu ;
-- **aucun test appareil**.
+- premier contact USB validé le 2026-12-17 (`18d1:4ee0`) ;
+- `fastboot oem console` cassé par le flood DWC3 : patch
+  `uboot/patches/0001-dwc3-...` + buffer console 64 Kio (D-025) ;
+- pinctrl SM7150 : `pin_count` à 127 pour inclure `sdc2_data`
+  (`uboot/patches/0002-...`, D-026) ;
+- image `safe` reconstruite (`e88fbb10…`), à reflasher. **Le reste des
+  diagnostics appareil reste à faire.**
 
 Le hash du `boot.img` dépend de la date de compilation U-Boot et de la
 toolchain. Il est recalculé à chaque build.
@@ -263,3 +273,7 @@ cat out/uboot/safe/header.txt
 - 2026-12-14 : variantes `base`/`debug`/`safe`, mémoire retirée du DTB
   (SMEM), environnement fastboot headless, validateur d'image, outil de
   diagnostic, procédure de premier flash + rollback. Aucun test appareil.
+- 2026-12-17 : flash `safe` validé sur SM-A715F 6 Go ; U-Boot expose
+  `18d1:4ee0`, `getvar` répond. `oem console` échoue par overflow du buffer
+  à cause du flood DWC3 (D-025) ; patch + buffer 64 Kio. Le pinctrl SM7150
+  oublie `sdc2_data` (D-026) ; patch. Image `safe` reconstruite.

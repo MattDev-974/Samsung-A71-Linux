@@ -59,9 +59,18 @@ if [ ! -d "$SRC/.git" ]; then
     git -C "$SRC" remote add origin "$UBOOT_REPO"
 fi
 git -C "$SRC" fetch -q --depth 1 origin "$UBOOT_COMMIT"
-git -C "$SRC" checkout -q --detach FETCH_HEAD
+git -C "$SRC" checkout -q -f --detach FETCH_HEAD
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$UBOOT_COMMIT" ] ||
     die "commit U-Boot inattendu dans $SRC"
+
+info ">> application des patches U-Boot"
+shopt -s nullglob
+for p in "$ROOT"/uboot/patches/*.patch; do
+    git -C "$SRC" apply --check "$p" ||
+        die "patch U-Boot non applicable : $p"
+    git -C "$SRC" apply "$p"
+    info "patch appliqué : $(basename "$p")"
+done
 
 info ">> récupération des DTS mainline A71 ($LINUX_COMMIT)"
 DTS_DIR="$ROOT/build/uboot-dts"

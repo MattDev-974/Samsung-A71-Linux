@@ -1,0 +1,21 @@
+diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+index 24ae0c232..3efdbdafe 100644
+--- a/drivers/usb/dwc3/gadget.c
++++ b/drivers/usb/dwc3/gadget.c
+@@ -1153,6 +1153,16 @@ static int dwc3_gadget_ep_dequeue(struct usb_ep *ep,
+ 
+ 	spin_lock_irqsave(&dwc->lock, flags);
+ 
++	/*
++	 * Dequeuing a request that is not queued (already completed) is a
++	 * no-op. Without this, fastboot oem console logs an error for every
++	 * response, feeding the console record and looping forever.
++	 * Inspired by the Linux dwc3 fix; see U-Boot discussion
++	 * "USB: error messages on DWC3 gadget endpoint dequeue".
++	 */
++	if (list_empty(&dep->request_list) && list_empty(&dep->req_queued))
++		goto out0;
++
+ 	list_for_each_entry(r, &dep->request_list, list) {
+ 		if (r == req)
+ 			break;

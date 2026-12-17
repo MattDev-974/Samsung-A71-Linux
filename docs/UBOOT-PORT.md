@@ -151,6 +151,12 @@ propre DTB depuis la SD.
   ELF `0x0`), donc il n'exige pas une adresse de lien fixe ;
 - USB : un seul PHY QUSB2 dans `phys` (`phy-names="usb2-phy"`), car le PHY
   USB3/DP sm7150 n'a pas de driver U-Boot et ferait échouer DWC3 (D-023) ;
+- patch local `drivers/usb/dwc3/gadget.c` : une requête déjà terminée n'est
+  plus journalisée comme erreur de dequeue (D-025), sinon `fastboot oem
+  console` boucle et déborde le buffer ; console portée à 64 Kio ;
+- patch local `drivers/pinctrl/qcom/pinctrl-sm7150.c` : `pin_count = 127`
+  pour inclure `sdc2_data` (D-026), sinon l'état pinctrl de la carte SD
+  échoue avec `-ENOENT` ;
 - `scripts/check-uboot-image.py` valide chaque image après le build :
   contrat Android, DTB Android identique, U-Boot présent, `/memory` vide,
   USB/SD conformes à la variante, environnement fastboot LMB, écran/Wi-Fi

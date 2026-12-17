@@ -59,6 +59,8 @@ Règles :
 | D-022 | Logs headless : fastboot `oem console`, pas `oem log` | [V] |
 | D-023 | USB U-Boot : retirer le PHY USB3/DP sm7150 non supporté | [V] |
 | D-024 | Buffer fastboot : adresse Kconfig hors RAM, utiliser LMB | [V] |
+| D-025 | `oem console` : boucle DWC3 et overflow du buffer | [V] [N] |
+| D-026 | pinctrl SM7150 : `sdc2_data` absent de la table | [V] [N] |
 
 ---
 
@@ -591,6 +593,77 @@ c'est-à-dire `run fastboot`, et **pas** `fastboot usb 0` nu. L'environnement
 À vérifier sur appareil : `printenv fastboot_addr_r` doit être dans une
 plage RAM (`0x8…` ou plus), et `fastboot getvar max-download-size` doit
 répondre `0x7000000`.
+
+## D-025 — `oem console` : boucle DWC3 et overflow du buffer
+
+**Confiance : [V]** pour le code et les logs, **[N]** pour la validation
+après correctif sur appareil. Observé le 2026-12-17 sur SM-A715F 6 Go.
+
+Logs réels :
+
+```text
+dwc3-generic-peripheral usb@a600000: request ...c0 was not queued to ep1in-bulk
+(suite répétée)
+FAILED (remote: 'Error reading console')
+```
+
+Cause : `fastboot_tx_write()` (`drivers/usb/gadget/f_fastboot.c`) appelle
+`usb_ep_dequeue()` avant chaque réponse, même quand la requête précédente
+est déjà terminée. Le driver DWC3 journalise alors une erreur. Chaque ligne
+de `oem console` provoque une nouvelle erreur, elle-même enregistrée dans
+`CONFIG_CONSOLE_RECORD` : le buffer ne se vide jamais, il déborde
+(`GD_FLG_RECORD_OVF`), et `console_record_readline()` renvoie `-ENOSPC`.
+
+Correctif local :
+
+- `uboot/patches/0001-dwc3-gadget-ignore-dequeue-of-unqueued-request.patch` :
+  `dwc3_gadget_ep_dequeue()` traite une requête non queued comme un no-op
+  (au lieu de `dev_err`) ;
+- `CONFIG_CONSOLE_RECORD_OUT_SIZE=0x10000` (64 Kio) pour garder tout le log
+  de boot A71 ;
+- `scripts/build-uboot.sh` applique les patches de `uboot/patches/` après un
+  `git checkout -f` du commit épinglé.
+
+Références : discussions U-Boot « USB: error messages on DWC3 gadget endpoint
+dequeue » (Rasmus Villemoes) et « usb: gadget: fastboot: avoid stale IN
+dequeue » (Sam Day).
+
+Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
+À reflasher pour valider que `oem console` se termine bien par `OKAY`.
+
+## D-026 — pinctrl SM7150 : `sdc2_data` absent de la table
+
+**Confiance : [V]** pour le code et le log, **[N]** pour la validation
+appareil. Observé le 2026-12-17.
+
+Log réel :
+
+```text
+msm_sdc mmc@8804000: pinctrl_select_state_full: pinctrl_config_one: err=-2
+MMC: no card present
+```
+
+Cause : dans `drivers/pinctrl/qcom/pinctrl-sm7150.c`,
+`sm7150_data.pin_data.pin_count` vaut `126`, alors que
+`special_pins_start = 119` et que `msm_special_pins_data[]` contient
+**8** entrées (119..126). Le pin `sdc2_data` est donc à l'index 126, hors
+de la boucle de `pinctrl_pin_name_to_selector()` (0..125). La conversion
+nom → sélecteur renvoie `-ENOENT`, et l'état pinctrl `sdc2-on-state` échoue.
+
+Correctif local
+`uboot/patches/0002-pinctrl-sm7150-include-sdc2-data-special-pin.patch` :
+`pin_count = 127` (119 GPIO + 8 spéciaux), ce qui applique bien
+CLK/CMD/DATA et le GPIO de détection de carte.
+
+Autre warning du même boot, non corrigé :
+
+```text
+MMC: Power domain id (0) not supported
+```
+
+Le power domain RPMh du SDCC n'est pas supporté par `qcom-rpmhpd.c` ; le
+contrôleur se lie quand même (`mmc@8804000: 2`). À confirmer avec une carte
+SD insérée après reflash.
 
 ---
 

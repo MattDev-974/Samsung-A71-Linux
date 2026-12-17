@@ -90,8 +90,35 @@ Interprétation :
 - le chemin USB DWC3 + PHY QUSB2 + `dr_mode="peripheral"` fonctionne ;
 - le buffer fastboot est actif (pas de crash immédiat).
 
-Reste à collecter : `fastboot oem console`, `bdinfo`, `fdt print /memory`,
-`mmc list`. Le périphérique est en fastboot U-Boot, pas en fastboot Android.
+Diagnostics récupérés :
+
+```text
+fastboot devices : 2413178771   Android Fastboot
+version-bootloader : U-Boot 2027.01-rc4-g496cb67596cf-dirty
+product : samsung-a715f
+MMC : mmc@8804000: 2
+MMC : no card present
+```
+
+Le log de boot montre aussi :
+
+- `Power domain id (0) not supported` (RPMh PD du SDCC) ;
+- `msm_sdc mmc@8804000: pinctrl_select_state_full: pinctrl_config_one:
+  err=-2` : bug `pin_count` du pinctrl SM7150, `sdc2_data` absent de la
+  table (D-026), corrigé par patch ;
+- des erreurs UFS (`ufshc@1d84000`, `qmp-ufs`) : UFS non utilisé, attendu ;
+- une répétition de `dwc3-generic-peripheral ... request ... was not queued
+  to ep1in-bulk`.
+
+`fastboot oem console` a échoué après 503 lignes :
+`FAILED (remote: 'Error reading console')`. Cause : le flood DWC3 remplit le
+buffer `CONFIG_CONSOLE_RECORD` et le fait déborder (D-025). Correctifs
+locaux : patch DWC3, buffer 64 Kio, patch pinctrl SM7150 (D-026), image
+`safe` reconstruite (`e88fbb10…`).
+
+Reste à faire : reflasher l'image corrigée, confirmer que `oem console` se
+termine par `OKAY`, puis relever `bdinfo` et `mmc list` (avec une carte SD
+insérée pour tester le contrôleur).
 
 ## Conclusions
 

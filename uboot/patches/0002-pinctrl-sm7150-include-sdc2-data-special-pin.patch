@@ -1,0 +1,14 @@
+diff --git a/drivers/pinctrl/qcom/pinctrl-sm7150.c b/drivers/pinctrl/qcom/pinctrl-sm7150.c
+index 435ba39b1d..2e5d237f8c 100644
+--- a/drivers/pinctrl/qcom/pinctrl-sm7150.c
++++ b/drivers/pinctrl/qcom/pinctrl-sm7150.c
+@@ -118,7 +118,8 @@ static int sm7150_get_function_mux(__maybe_unused unsigned int pin, unsigned int
+ static struct msm_pinctrl_data sm7150_data = {
+ 	.pin_data = {
+ 		.pin_offsets = sm7150_pin_offsets,
+-		.pin_count = 126,
++		/* 119 GPIO + 8 pins spéciaux (119..126, dont sdc2_data). */
++		.pin_count = 127,
+ 		.special_pins_start = 119,
+ 		.special_pins_data = msm_special_pins_data,
+ 	},
