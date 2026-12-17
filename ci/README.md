@@ -1,21 +1,29 @@
 # Intégration continue
 
-Le workflow est versionné ici sous `ci/github-actions.yml` et non dans
-`.github/workflows/ci.yml` : le jeton utilisé pour pousser cette branche n'a
-pas la permission GitHub `workflows`.
-
-Un mainteneur disposant de cette permission (ou un jeton classique avec la
-portée `workflow`) active la CI avec :
+Le workflow de référence est `ci/github-actions.yml`. Il doit être copié dans
+`.github/workflows/ci.yml` par un mainteneur :
 
 ```bash
-./scripts/install-ci-workflow.sh
+cp ci/github-actions.yml .github/workflows/ci.yml
 git add .github/workflows/ci.yml
-git commit -m "ci: activer le workflow GitHub Actions"
+git commit -m "ci: workflow du nouveau chemin sdboot"
 git push
 ```
 
-Le contenu est identique à `ci/github-actions.yml` (seul l'en-tête de
-commentaire diffère). Les contrôles exécutés sont : ShellCheck sans diagnostic,
-`bash -n` / `sh -n`, syntaxe Python, absence de blobs Samsung, tests du
-contrat CLI et des garde-fous `--dry-run`, build reproductible de
-`out/a71-base.tar.gz` sur x86_64, et build dans un conteneur arm64 via QEMU.
+Raison : le jeton utilisé par l'agent n'a pas la permission GitHub
+`Workflows` ; GitHub rejette toute mise à jour de `.github/workflows/` avec
+`refusing to allow a Personal Access Token to create or update workflow`.
+Ajouter la permission « Workflows: Read and write » au jeton fine-grained (ou
+utiliser un jeton classique avec la portée `workflow`) débloque le push.
+
+Contrôles exécutés par le workflow de référence :
+
+- ShellCheck sans diagnostic sur tous les `*.sh` suivis, `install.sh` et
+  `build.sh` ;
+- `bash -n` / `sh -n` sur les scripts embarqués et l'initramfs ;
+- `py_compile` sur `scripts/*.py` et `scripts/internal/*.py` ;
+- absence de blobs Samsung/Qualcomm (`check-no-blobs.sh`) ;
+- `install.sh`, `install.sh sd`, `install.sh flash`, `build.sh --help` ;
+- tests hermétiques des garde-fous disque et de l'installateur ;
+- validateur d'image U-Boot ;
+- base Alpine x86_64 reproductible et base arm64 via QEMU.

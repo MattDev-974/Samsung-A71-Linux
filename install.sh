@@ -9,11 +9,12 @@
 #   ./install.sh all                 construire puis installer
 #
 # Les options du mode sd sont celles de scripts/internal/install-disk.sh :
-#   --hostname, --timezone, --ssh-key, --no-expand, --flash-sdboot,
-#   --root-password, --password-auth, --verify-only, --dry-run, --yes.
+#   --hostname, --timezone, --ssh-key, --root-password, --root-password-file,
+#   --no-expand, --flash-sdboot, --password-auth, --verify-only, --dry-run,
+#   --yes.
 #
-# Les anciens drapeaux de l'installateur uniLoader (--check, --dry-run
-# --profile, --version, ...) sont transmis a installer.py pour compatibilite.
+# Les options du mode flash sont celles de scripts/internal/flash-uboot.sh :
+#   --image, --boot-backup, --yes, --dry-run.
 
 set -Eeuo pipefail
 
@@ -40,33 +41,30 @@ Mode sd
   --timezone TZ         fuseau (defaut UTC)
   --ssh-key FILE        cle publique root
   --root-password       demander un mot de passe root
+  --root-password-file FILE  mot de passe root depuis un fichier
   --password-auth       autoriser SSH par mot de passe
   --no-expand           ne pas etendre A71ROOT a toute la carte
   --flash-sdboot        flasher U-Boot apres installation
   --uboot-image FILE    image U-Boot a flasher
+  --boot-backup FILE    sauvegarde de BOOT exigee pour le flash
   --verify-only         verifications seules
   --dry-run             afficher sans ecrire
   --yes                 ne pas redemander le peripherique
 
 Mode flash
   --image FILE          image U-Boot (defaut out/uboot/sdboot/...)
+  --boot-backup FILE    sauvegarde de BOOT existante
   --yes                 confirmation automatique
   --dry-run             afficher sans flasher
 
 Construire l'image : ./build.sh
-Ancien chemin uniLoader : $PROG --help-legacy
 EOF
 }
 
-# Compatibilite avec les anciens tests : la fonction doit propager le code.
-manifest_get_or_default() {
-    local rc=0
-    manifest_get "$1" "$2" || rc=$?
-    return "$rc"
-}
-
-legacy() {
-    exec python3 "$ROOT/installer.py" "$@"
+usage_error() {
+    say "$*"
+    printf 'Utilise --help.\n' >&2
+    exit 2
 }
 
 menu() {
@@ -92,7 +90,6 @@ menu() {
 CMD=${1:-}
 case "$CMD" in
     -h | --help) usage; exit 0 ;;
-    --help-legacy) legacy --help ;;
     "" | menu) menu ;;
     sd)
         shift
@@ -118,11 +115,9 @@ case "$CMD" in
         exec "$ROOT/install.sh" sd
         ;;
     -*)
-        # Ancien installateur I2 (uniLoader) : compatibilite des tests/CLI.
-        legacy "$@"
+        usage_error "option inconnue : $CMD"
         ;;
     *)
-        usage >&2
-        exit 2
+        usage_error "commande inconnue : $CMD"
         ;;
 esac
