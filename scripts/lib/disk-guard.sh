@@ -40,7 +40,7 @@ a71_dg_field() {
     # -b : SIZE en octets (la garde compare une valeur numerique).
     lsblk -bdn -P -o "$2" "$1" 2>/dev/null |
         sed -n -e "s/^$2=\"\([^\"]*\)\".*/\1/p" \
-            -e "s/.* $2=\"\([^\"]*\)\".*/\1/p"
+            -e "s/.* $2=\"\([^\"]*\)\".*/\1/p" || true
 }
 
 a71_dg_name() { a71_dg_field "$1" NAME; }
@@ -52,7 +52,7 @@ a71_dg_summary() {
         a71_dg_die "lsblk ne reconnait pas $_dg_dev"
     printf 'Cible        : %s\n' "$_dg_line" >&2
     printf 'Modele       : %s\n' "$(a71_dg_field "$_dg_dev" MODEL)" >&2
-    _dg_size=$(lsblk -bdn -o SIZE "$_dg_dev" 2>/dev/null | tr -d ' ')
+    _dg_size=$(lsblk -bdn -o SIZE "$_dg_dev" 2>/dev/null | tr -d ' ' || true)
     if [ -n "$_dg_size" ] && command -v numfmt >/dev/null 2>&1; then
         _dg_size=$(numfmt --to=iec --suffix=B "$_dg_size" 2>/dev/null || printf '%s' "$_dg_size")
     fi
@@ -103,20 +103,23 @@ Branche la carte via un lecteur USB, ou verifie le peripherique avec :
 
     # Refus du disque systeme : la racine et /boot ne doivent pas etre sur la cible.
     _dg_root_src=$(findmnt -n -o SOURCE / 2>/dev/null || true)
+    # btrfs : "/dev/nvme0n1p2[/@]" -> "/dev/nvme0n1p2"
+    _dg_root_src=${_dg_root_src%%\[*}
     if [ -n "$_dg_root_src" ]; then
         _dg_root_dev=$(readlink -f "$_dg_root_src" 2>/dev/null || printf '%s' "$_dg_root_src")
         if [ "$_dg_root_dev" = "$_dg_dev" ]; then
             a71_dg_die "$_dg_dev porte le systeme hote : refuse"
         fi
-        _dg_root_disk=$(lsblk -no PKNAME "$_dg_root_dev" 2>/dev/null | head -n 1)
+        _dg_root_disk=$(lsblk -no PKNAME "$_dg_root_dev" 2>/dev/null | head -n 1 || true)
         if [ -n "$_dg_root_disk" ] && [ "$_dg_root_disk" = "$(a71_dg_name "$_dg_dev")" ]; then
             a71_dg_die "$_dg_dev porte le systeme hote : refuse"
         fi
     fi
     _dg_boot_src=$(findmnt -n -o SOURCE /boot 2>/dev/null || true)
+    _dg_boot_src=${_dg_boot_src%%\[*}
     if [ -n "$_dg_boot_src" ]; then
         _dg_boot_dev=$(readlink -f "$_dg_boot_src" 2>/dev/null || printf '%s' "$_dg_boot_src")
-        _dg_boot_disk=$(lsblk -no PKNAME "$_dg_boot_dev" 2>/dev/null | head -n 1)
+        _dg_boot_disk=$(lsblk -no PKNAME "$_dg_boot_dev" 2>/dev/null | head -n 1 || true)
         if [ "$_dg_boot_dev" = "$_dg_dev" ] || { [ -n "$_dg_boot_disk" ] && [ "$_dg_boot_disk" = "$(a71_dg_name "$_dg_dev")" ]; }; then
             a71_dg_die "$_dg_dev porte /boot : refuse"
         fi
@@ -133,7 +136,7 @@ Branche la carte via un lecteur USB, ou verifie le peripherique avec :
 
     # Refus du swap.
     if [ -r /proc/swaps ]; then
-        _dg_name=$(a71_dg_name "$_dg_dev")
+        _dg_name=$(a71_dg_name "$_dg_dev" || true)
         while read -r _dg_swap _dg_rest; do
             case "$_dg_swap" in
                 /dev/"$_dg_name" | /dev/"$_dg_name"*) a71_dg_die "$_dg_swap est utilise comme swap : refuse" ;;
