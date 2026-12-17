@@ -106,7 +106,8 @@ Trois variantes de build :
 |---|---|---|---|
 | `base` | DTB mainline brut, aucun patch | qcom-phone d'origine | référence / comparaison |
 | `debug` | USB `peripheral` seulement | fastboot USB au boot | **contrôle SMEM** |
-| `safe` | mémoire uniLoader (deux banques) + USB + SD (`no-1-8-v`, 50 MHz) | fastboot USB au boot | **premier contact** |
+| `safe` | mémoire uniLoader (deux banques) + USB + SD (`no-1-8-v`, 50 MHz) | fastboot USB au boot | premier contact |
+| `sdboot` | même DTB que `safe` | boot SD automatique + fallback fastboot | **boot normal** |
 
 La variante `safe` reprend les deux banques du DTB uniLoader
 (`0x8000_0000` + `0x1_0000_0000`, ~5,95 Gio au total, carte 6 Gio) : c'est la
@@ -219,7 +220,8 @@ C’est le meilleur filet de sécurité connu pour un appareil à écran cassé.
 # variantes explicites
 A71_UBOOT_VARIANT=base  ./scripts/build-uboot.sh
 A71_UBOOT_VARIANT=debug ./scripts/build-uboot.sh
-A71_UBOOT_VARIANT=safe  ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=safe   ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=sdboot ./scripts/build-uboot.sh
 
 # validation avant flash
 python3 scripts/check-uboot-image.py --image OUT/IMG --variant debug

@@ -347,7 +347,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Valide un boot.img U-Boot A71 avant flash (lecture seule).")
     parser.add_argument("--image", required=True)
-    parser.add_argument("--variant", choices=("base", "debug", "safe"))
+    parser.add_argument("--variant", choices=("base", "debug", "safe", "sdboot"))
     parser.add_argument("--boot-partition-size", type=int, default=DEFAULT_PARTITION_SIZE)
     parser.add_argument("--android-dtb", default=DEFAULT_ANDROID_DTB)
     parser.add_argument("--expect-sha256")
@@ -396,10 +396,13 @@ def main():
             fail("DTB Android de reference absent : %s" % args.android_dtb)
 
         fdt, fdt_off = embedded_fdt(kernel)
-        props = check_embedded_dtb(fdt, args.variant)
+        dtb_variant = "safe" if args.variant == "sdboot" else args.variant
+        props = check_embedded_dtb(fdt, dtb_variant)
         detected = detect_variant(props)
-        if args.variant and detected != args.variant:
-            fail("variante detectee %s != attendue %s" % (detected, args.variant))
+        if args.variant:
+            wanted = "safe" if args.variant == "sdboot" else args.variant
+            if detected != wanted:
+                fail("variante detectee %s != attendue %s" % (detected, args.variant))
         expected = args.variant or detected
         if not args.variant:
             check_embedded_dtb(fdt, expected)
@@ -410,6 +413,13 @@ def main():
                 fail("environnement headless absent : fastboot_addr_r")
             if b"bootcmd=fastboot usb 0" in kernel:
                 fail("environnement : bootcmd utilise l'adresse Kconfig hors RAM")
+        elif expected == "sdboot":
+            if b"bootcmd=run sdboot" not in kernel:
+                fail("environnement sdboot absent : bootcmd=run sdboot")
+            if b"sdboot=ext4load mmc 2:1" not in kernel:
+                fail("environnement sdboot absent : chargement ext4load mmc 2:1")
+            if b"run fastboot" not in kernel:
+                fail("environnement sdboot : fallback fastboot absent")
 
         print("image          : %s" % args.image)
         print("taille         : %d octets (partition %d)" % (size, args.boot_partition_size))

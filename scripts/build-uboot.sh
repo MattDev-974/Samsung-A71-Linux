@@ -12,10 +12,12 @@
 #   base  : DTB mainline brut, aucun patch (référence)
 #   debug : USB peripheral seulement ; /memory vide -> SMEM
 #   safe  : mémoire uniLoader (deux banques) + USB + carte SD
+#   sdboot: comme safe, mais boot automatique depuis la SD + fallback fastboot
 #
 # safe reprend les deux banques du DTB uniLoader (~5,95 Gio, carte 6 Gio) ;
-# debug laisse /memory vide et laisse U-Boot lire SMEM. Les deux démarrent en
-# fastboot USB (uboot/env/a71-fastboot.env) pour les logs sans écran.
+# debug laisse /memory vide et laisse U-Boot lire SMEM. debug/safe démarrent
+# en fastboot USB (a71-fastboot.env) ; sdboot charge /boot/Image-embedded et
+# le DTB depuis la SD, avec fastboot en secours.
 #
 # Sortie par défaut : out/uboot/$VARIANT/boot-uboot-$VARIANT-UNTESTED.img
 # Prérequis hôte : git make gzip curl python3 bison flex xxd truncate
@@ -36,8 +38,8 @@ is_todo_value "$LINUX_COMMIT" && die "manifeste : kernel.commit non résolue"
 CROSS_COMPILE=${CROSS_COMPILE:-$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux-gnu-}
 VARIANT=${A71_UBOOT_VARIANT:-safe}
 case "$VARIANT" in
-    base | debug | safe) ;;
-    *) die "A71_UBOOT_VARIANT invalide : $VARIANT (base|debug|safe)" ;;
+    base | debug | safe | sdboot) ;;
+    *) die "A71_UBOOT_VARIANT invalide : $VARIANT (base|debug|safe|sdboot)" ;;
 esac
 SRC="$ROOT/build/uboot-src"
 BUILD="$ROOT/build/uboot-build"
@@ -90,7 +92,7 @@ grep -q 'samsung,a715f' "$DTS_DIR/sm7150-samsung-a715f.dts" ||
 case "$VARIANT" in
     base) : ;;
     debug) cat "$ROOT/uboot/dts/a71-uboot-debug.dtsi" >>"$DTS_DIR/sm7150-samsung-a715f.dts" ;;
-    safe)
+    safe | sdboot)
         cat "$ROOT/uboot/dts/a71-uboot-debug.dtsi" >>"$DTS_DIR/sm7150-samsung-a715f.dts"
         cat "$ROOT/uboot/dts/a71-uboot-safe.dtsi" >>"$DTS_DIR/sm7150-samsung-a715f.dts"
         ;;
@@ -101,7 +103,11 @@ cp "$ROOT/uboot/configs/a71.config" "$SRC/configs/a71.config"
 # Environnement par défaut : le contact initial passe par fastboot USB pour
 # que "fastboot oem console" puisse remonter les logs malgré l'écran cassé.
 # base garde l'environnement qcom-phone d'origine (référence).
-if [ "$VARIANT" != "base" ]; then
+if [ "$VARIANT" = "sdboot" ]; then
+    cp "$ROOT/uboot/env/a71-sdboot.env" "$SRC/board/qualcomm/a71-sdboot.env"
+    printf 'CONFIG_ENV_DEFAULT_ENV_TEXT_FILE="board/qualcomm/a71-sdboot.env"\n' \
+        >>"$SRC/configs/a71.config"
+elif [ "$VARIANT" != "base" ]; then
     cp "$ROOT/uboot/env/a71-fastboot.env" "$SRC/board/qualcomm/a71-fastboot.env"
     printf 'CONFIG_ENV_DEFAULT_ENV_TEXT_FILE="board/qualcomm/a71-fastboot.env"\n' \
         >>"$SRC/configs/a71.config"
@@ -149,10 +155,12 @@ cat "$OUTDIR/check.txt"
 sha256sum "$IMG" "$BUILD/u-boot.bin" >"$OUTDIR/SHA256SUMS"
 if [ "$VARIANT" = "base" ]; then
     ENV_DESC="qcom-phone (référence)"
+elif [ "$VARIANT" = "sdboot" ]; then
+    ENV_DESC="boot SD automatique + fallback fastboot"
 else
     ENV_DESC="fastboot USB au démarrage"
 fi
-if [ "$VARIANT" = "safe" ]; then
+if [ "$VARIANT" = "safe" ] || [ "$VARIANT" = "sdboot" ]; then
     MEM_DESC="deux banques uniLoader (~5,95 Gio)"
 else
     MEM_DESC="SMEM (carte réelle)"
@@ -160,7 +168,7 @@ fi
 cat >"$OUTDIR/UNTESTED.txt" <<EOF
 UNTESTED / NOT_FLASHABLE
 Image candidate U-Boot pour Galaxy A71.
-Variante : ${VARIANT} (base|debug|safe)
+Variante : ${VARIANT} (base|debug|safe|sdboot)
 Aucun test appareil, aucun flash.
 U-Boot ${UBOOT_COMMIT}
 Kernel Linux ${LINUX_COMMIT}

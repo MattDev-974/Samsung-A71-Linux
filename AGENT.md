@@ -84,7 +84,9 @@ actifs. U-Boot est construit en trois variantes :
 - `debug` : USB `peripheral` seulement (91 848 o) ; `/memory` vide → SMEM ;
   fastboot USB au boot ; **contrôle de la carte réelle** ;
 - `safe` : mémoire uniLoader (deux banques, ~5,95 Gio) + USB + SD
-  `no-1-8-v`/50 MHz (91 912 o) ; fastboot USB au boot ; **premier contact**.
+  `no-1-8-v`/50 MHz (91 912 o) ; fastboot USB au boot ; premier contact ;
+- `sdboot` : même DTB que `safe` ; boot automatique depuis
+  `/boot/Image-embedded` + `/boot/a71-headless.dtb`, fallback fastboot.
 
 L'overlay est dans `uboot/dts/a71-uboot-debug.dtsi` et
 `uboot/dts/a71-uboot-safe.dtsi`. DSI/Wi-Fi restent désactivés (headless).
@@ -147,7 +149,8 @@ CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh
 # variantes
 A71_UBOOT_VARIANT=base  CROSS_COMPILE=… ./scripts/build-uboot.sh
 A71_UBOOT_VARIANT=debug CROSS_COMPILE=… ./scripts/build-uboot.sh
-A71_UBOOT_VARIANT=safe  CROSS_COMPILE=… ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=safe   CROSS_COMPILE=… ./scripts/build-uboot.sh
+A71_UBOOT_VARIANT=sdboot CROSS_COMPILE=… ./scripts/build-uboot.sh
 
 # validation avant flash
 python3 scripts/check-uboot-image.py \

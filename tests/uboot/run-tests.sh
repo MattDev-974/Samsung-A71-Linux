@@ -127,7 +127,7 @@ else
 fi
 
 section "4. Images construites (si presentes)"
-for variant in base debug safe; do
+for variant in base debug safe sdboot; do
     img="$ROOT/out/uboot/$variant/boot-uboot-$variant-UNTESTED.img"
     if [ -f "$img" ]; then
         if python3 "$CHECK" --image "$img" --variant "$variant" >/dev/null 2>&1; then
