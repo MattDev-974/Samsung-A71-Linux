@@ -83,11 +83,11 @@ pas aux partitions et ne gère pas l'UFS de l'A71. Elle est connue pour
 échouer, voire bloquer l'appareil, sur les Samsung récents : ne pas
 l'utiliser.
 
-Sans root ni TWRP, la seule solution est `dist/boot.img` du dépôt
-**uniquement** si c'est bien l'image actuellement installée. Son hash connu
-est
-`04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e`.
-Ce n'est pas une sauvegarde de l'appareil : c'est un secours connu.
+Sans root ni TWRP, la seule solution est une image `boot.img` Android
+sauvegardée **avant** le premier flash. L'ancien secours `dist/boot.img`
+(hash `04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e`)
+n'est plus dans le dépôt : il reste accessible via le tag `v0.1-uniloader`,
+mais ce n'est pas une sauvegarde de l'appareil.
 
 Conserver **deux copies** de la sauvegarde (PC + carte SD ou clé USB), avec
 son hash. Sans cette sauvegarde, ne pas flasher.
@@ -218,8 +218,8 @@ sha256sum -c boot-original.sha256
 sudo heimdall flash --BOOT boot-original.img
 ```
 
-Si `boot-original.img` n'existe pas, utiliser `dist/boot.img` (hash
-`04dfd202…`) comme secours connu.
+Si `boot-original.img` n'existe pas, restaurer une sauvegarde fiable de
+`BOOT` (Android root, TWRP ou sauvegarde faite avant le flash).
 
 Si le Download mode ne répond plus :
 

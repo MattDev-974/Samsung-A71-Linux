@@ -202,12 +202,13 @@ C’est le meilleur filet de sécurité connu pour un appareil à écran cassé.
    `debug` : SMEM) sur 6/8 Gio.
 5. **Lecture SD** : FAT32 ou format brut, chargement du noyau, DTB mainline
    (utiliser `safe`).
-6. **Fallback** : garder la sauvegarde `BOOT` et `dist/boot.img` prêts.
+6. **Fallback** : garder une sauvegarde fiable de `BOOT` prête.
 7. **Menu** : par défaut avec timeout, pas de dépendance à l’écran.
 
 ## 7. Rollback
 
-- `dist/boot.img` ou un `boot.img` Android d’origine doit rester disponible ;
+- une sauvegarde de `BOOT` ou un `boot.img` Android d’origine doit rester
+  disponible ;
 - Download mode accessible par les boutons, même écran éteint ;
 - ne jamais tester sur l’unique téléphone contenant des données.
 

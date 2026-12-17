@@ -57,6 +57,9 @@ jobs:
       - name: Aucun blob Samsung/Qualcomm versionne
         run: |
           ./scripts/check-no-blobs.sh
+      - name: Liens Markdown locaux
+        run: |
+          python3 scripts/check-doc-links.py
       - name: Aide des points d'entree
         run: |
           ./install.sh --help

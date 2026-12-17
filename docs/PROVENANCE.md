@@ -71,8 +71,8 @@ Makefile déclare `6.18.0-rc1`.
 **Non vérifié / non affirmé** : aucune signature Git n'a été vérifiée ; la
 provenance repose sur **HTTPS + SHA complet épinglé**. La compilation a été
 réalisée depuis ce commit (`work/kernel-build`, reproductibilité vérifiée sur
-deux builds). Le manifeste conserve néanmoins `kernel.built_release:
-TODO_BUILD` : un résultat local de build n'est pas une valeur de manifeste.
+deux builds). Le manifeste porte désormais `kernel.built_release:
+6.18.0-rc1-a71+` (valeur observée sur le build validé).
 
 ## 3. uniLoader
 
@@ -249,8 +249,7 @@ uniLoader `unsigned`. **Aucune signature n'est déclarée vérifiée.**
 - qu'un build produit est validé à l'exécution : le noyau et l'initramfs sont
   reproductibles, mais `runtime_status` reste `not_tested` et
   `validation_status` reste `provisional` ;
-- que le manifeste contient un résultat local : `kernel.built_release` reste
-  `TODO_BUILD` et `boot_image.validation_status` reste `TODO_VERIFIER` →
-  **flash bloqué** ;
+- que `boot_image.validation_status` est validé sur appareil depuis le
+  2026-12-17 (voir `docs/BASELINE-2026-12-17.md`) ;
 - que l'image SD contient un bootloader : `a71-sd.img` ne contient qu'une
   partition Linux avec `A71ROOT.ext4`, aucun code de boot dans le MBR.

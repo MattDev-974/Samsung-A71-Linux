@@ -1,263 +1,119 @@
-# À tester sur un vrai téléphone
+# À tester sur appareil
 
-Tout ce qui suit **n'a pas pu être exécuté dans l'environnement de
-développement** (pas de téléphone, pas de carte SD, pas de root). Chaque fiche
-donne la procédure exacte, le résultat attendu et le retour arrière.
+**Ces tests sont humains.** L'agent prépare la fiche et ne coche rien à la
+place de Matt. Consigner chaque résultat dans `docs/TESTLOG.md` avec la date,
+la carte SD utilisée et le SHA-256 de l'image.
 
-> **Avertissement** : ces tests effacent une carte SD ou une partition du
-> téléphone. Lire la fiche en entier avant de taper une commande. Ne jamais
-> exécuter un test « USERDATA » sans sauvegarde complète.
+## Prérequis
 
-## T1 — Garde-fous de `a71-install.sh sd` sur une vraie carte
+- une **autre carte SD** que celle de la baseline (16 Go minimum) ;
+- un câble USB de données ;
+- la sauvegarde de `BOOT` Android (voir `docs/FLASH-AND-ROLLBACK.md`) ;
+- une image construite : `./build.sh` et `./build.sh --only heimdall` ;
+- le téléphone en Download mode pour les flashs.
 
-**But** : vérifier que les nouveaux contrôles acceptent la bonne carte et
-refusent les mauvaises.
+## T-A — Installation depuis zéro
 
-Matériel : PC Linux, lecteur USB, carte microSD ≥ 16 Go, base
-`out/a71-base.tar.gz` ou `dist/a71-base.tar.gz`.
+Suivre uniquement `README.md` (clone → `./build.sh` → `./install.sh sd`).
 
-```bash
-cd Samsung-A71-Linux
-lsblk -o NAME,RM,TRAN,SIZE,MODEL          # noter la carte, ex. /dev/sde
+Attendu : boot à froid, console ACM `login:`, SSH par clé.
 
-# 1. simulation, aucune écriture
-./scripts/a71-install.sh --dry-run sd /dev/sde
-# attendu : "cible validée", aucune commande destructive exécutée
-
-# 2. refus d'un disque système
-./scripts/a71-install.sh --dry-run sd /dev/nvme0n1
-# attendu : refus (non amovible ou disque système)
-
-# 3. refus d'une carte montée
-sudo mount /dev/sde1 /mnt      # si une partition existe
-./scripts/a71-install.sh --dry-run sd /dev/sde
-# attendu : refus "est monté sur /mnt"
-sudo umount /mnt
-
-# 4. installation réelle
-sudo A71_ROOTFS=dist/a71-base.tar.gz ./scripts/a71-install.sh sd /dev/sde
-# attendu : modèle/taille affichés, saisie exacte de /dev/sde exigée,
-#           mkfs.ext4, extraction, "installé sur /dev/sde"
-
-# 5. vérification
-sudo blkid /dev/sde1   # ou /dev/sde selon la carte
-# attendu : TYPE="ext4", LABEL="a71root"
-```
-
-**Retour arrière** : reformater la carte (`sudo mkfs.ext4 -F /dev/sde`) ou la
-réutiliser normalement ; aucune donnée du PC n'est touchée.
-
-## T2 — Base Alpine 3.22.8 reconstruite
-
-**But** : valider que la base produite par `build-base.sh` démarre et que les
-modes critiques sont corrects.
+## T-B — `--no-expand`
 
 ```bash
-./scripts/build-base.sh /tmp/base-a.tar.gz
-./scripts/build-base.sh /tmp/base-b.tar.gz
-cmp /tmp/base-a.tar.gz /tmp/base-b.tar.gz && echo "reproductible"
-
-sudo A71_ROOTFS=/tmp/base-a.tar.gz ./scripts/a71-install.sh sd /dev/sde
-sudo ./scripts/a71-install.sh boot
+sudo ./install.sh sd /dev/sdX --no-expand --root-password
 ```
 
-Après démarrage et connexion SSH :
+Attendu : la partition `A71ROOT` reste à 1 Gio, boot OK.
+
+## T-C — Console ACM avec mot de passe
 
 ```bash
-cat /etc/alpine-release          # attendu : 3.22.8
-ls -ld /tmp /root                # attendu : drwxrwxrwt, drwx------
-ls -l /bin/bbsuid                # attendu : ---s--x--x (04111)
-id                               # root
-rc-service --list | head         # services a71-* présents
+sudo ./install.sh sd /dev/sdX --root-password
 ```
 
-**Retour arrière** : réinstaller `dist/a71-base.tar.gz` (3.22.7) ou revenir à
-Android (T8).
+Attendu :
 
-## T3 — Identité de la partition USERDATA (**critique, non vérifié**)
+- `/dev/ttyACM0` affiche `login:` ;
+- mot de passe correct → shell root ;
+- mauvais mot de passe → refus ;
+- **aucun shell sans mot de passe**.
 
-**But** : confirmer que `/dev/sda32` est bien la partition USERDATA du
-SM-A715F. **Le dépôt ne le prouve pas.** Un mauvais numéro peut effacer une
-autre partition.
+C'est un changement par rapport au journal du 2026-12-17 : le test doit être
+refait.
 
-À faire uniquement sur un téléphone de test, après sauvegarde complète.
+## T-D — Flash en une passe
 
 ```bash
-# téléphone démarré sous Linux, en SSH
-lsblk -o NAME,SIZE,TYPE,FSTYPE,LABEL,MOUNTPOINT
-cat /proc/partitions
+sudo ./install.sh sd /dev/sdX --root-password \
+    --flash-sdboot --boot-backup ~/boot-backup.img
 ```
 
-Noter précisément :
+Attendu : installation puis flash sans commande supplémentaire.
 
-- le nom du disque interne (`sda`, `sdb`, …) ;
-- le numéro de la partition qui contient Android/`userdata` ;
-- sa taille (proche de la capacité annoncée moins le système).
+## T-E — SD absente
 
-Puis, **sans formater**, tester la détection en lecture seule :
+Démarrer sans carte SD.
+
+Attendu : repli fastboot (`18d1:4ee0`).
+
+## T-F — SD présente, noyau absent
+
+Supprimer `/boot/Image-embedded` de la carte, puis démarrer.
+
+Attendu : repli fastboot, pas de boucle de redémarrage.
+
+## T-G — 10 démarrages à froid
+
+Attendu : 10/10 réussis.
+
+## T-H — Rollback Android
 
 ```bash
-sudo A71_USERDATA_PART=/dev/sdaXX ./scripts/a71-install.sh --dry-run userdata
-# attendu : lsblk affiche la partition, le script s'arrête avant toute écriture
+sudo ./install.sh flash --image ~/boot-backup.img --boot-backup ~/boot-backup.img
+# ou
+sudo heimdall flash --BOOT ~/boot-backup.img
 ```
 
-Si et seulement si l'identité est certaine, mettre à jour
-`A71_USERDATA_PART` dans `/etc/a71-install` ou dans la documentation, puis
-tester une installation réelle sur un appareil jetable.
+Attendu : Android redémarre. **Test bloquant pour la release**, pas pour le
+merge du code.
 
-**Retour arrière** : restauration du firmware Android complet (Odin/Heimdall)
-— hors périmètre du dépôt.
+## T-I — Reflasher `sdboot` après rollback
 
-## T4 — `make-sd-ext4.sh` (rootfs ext4 direct, sans table de partitions)
+Attendu : retour à T-A.
 
-**But** : vérifier les gardes et le boot direct.
+## T-J — DTB d'en-tête depuis les sources
+
+Construire un `boot.img` avec un DTB d'en-tête issu des sources (et non
+`artifacts/android.dtb`), flasher.
+
+Attendu : `sboot` l'accepte et U-Boot démarre.
+
+Tant que T-J n'est pas passé, `artifacts/android.dtb` reste le seul binaire
+versionné.
+
+## T-K — Heimdall compilé par le projet
 
 ```bash
-./scripts/make-sd-ext4.sh --dry-run /dev/sde /tmp/base-a.tar.gz
-# attendu : cible validée, commandes affichées, aucune écriture
-
-sudo ./scripts/make-sd-ext4.sh /dev/sde /tmp/base-a.tar.gz
-# attendu : saisie exacte de /dev/sde, wipefs, mkfs.ext4 -L a71root, extraction
-sudo ./scripts/a71-install.sh boot
+./build.sh --only heimdall
+sudo ./install.sh flash --boot-backup ~/boot-backup.img
 ```
 
-Au démarrage, l'initramfs doit monter la carte directement
-(`a71: direct ext4 root on /dev/mmcblk…`) puis `switch_root`.
+Attendu : flash complet sans interruption USB, avec
+`build/tools/heimdall/bin/heimdall`.
 
-**Retour arrière** : reformater la carte.
+## Résultats
 
-## T5 — `write-sdcard.sh` sur l'image SD de référence
-
-**But** : valider l'écriture contrôlée de `a71-sd.img` sur `/dev/sdd`
-(le script reste volontairement limité à ce périphérique et à la plage
-28–33 Go).
-
-```bash
-./scripts/write-sdcard.sh --image work/sdcard/a71-sd.img --device /dev/sdd --dry-run
-# attendu : toutes les gardes passent, commande dd affichée, aucune écriture
-
-sudo ./scripts/write-sdcard.sh --image work/sdcard/a71-sd.img --device /dev/sdd
-# attendu : saisie exacte de /dev/sdd, écriture, relecture SHA-256 identique
-```
-
-**Retour arrière** : réécrire une autre image ou reformater.
-
-## T6 — SSH avec vérification de la clé d'hôte
-
-**But** : vérifier le passage de `StrictHostKeyChecking=no` à `accept-new`
-avec un `known_hosts` dédié.
-
-```bash
-rm -f ~/.ssh/a71_known_hosts
-./scripts/a71-install.sh status      # 1re connexion : clé ajoutée
-ssh-keygen -F 172.16.42.1 -f ~/.ssh/a71_known_hosts | head
-./scripts/a71-install.sh status      # 2e connexion : pas de prompt
-```
-
-Puis réinstaller la carte (nouvelle clé d'hôte) et relancer `status` :
-`accept-new` doit accepter la nouvelle clé sans casser le script ; un SSH
-manuel avec l'ancien `known_hosts` doit signaler le changement.
-
-**Retour arrière** : supprimer `~/.ssh/a71_known_hosts`.
-
-## T7 — `--dry-run` sur les commandes sensibles
-
-```bash
-./scripts/a71-install.sh --dry-run boot
-# attendu : commande heimdall affichée, aucun accès USB, aucun flash
-
-./scripts/a71-setup.sh --dry-run --target /dev/sde
-# attendu : rootfs construit, cible validée, aucune écriture sur la carte
-
-./scripts/a71-install.sh --dry-run userdata
-# attendu : vérification SSH en lecture seule, aucune écriture
-```
-
-## T8 — Retour vers Android
-
-**But** : vérifier la procédure de rollback (non testée à ce jour).
-
-1. Sauvegarder le `boot.img` Android d'origine **avant** toute installation.
-2. Installer Linux sur carte SD (T1), démarrer (T2).
-3. Repasser en Download mode.
-4. Flasher l'image d'origine :
-
-   ```bash
-   sudo A71_BOOT=/chemin/boot-android.img ./scripts/a71-install.sh boot
-   ```
-
-5. Redémarrer et vérifier qu'Android démarre avec ses données.
-
-**Attendu** : Android revient, `USERDATA` intacte (installation sur carte SD
-uniquement). Si le téléphone reste en Download mode, reflasher un `boot.img`
-connu bon.
-
-## T9 — Installation dans USERDATA sur appareil jetable
-
-**But** : valider le chemin `install_userdata` après T3.
-
-À ne faire que si T3 a confirmé la partition, avec une sauvegarde et un moyen
-de restauration.
-
-```bash
-sudo A71_ROOTFS=/tmp/base-a.tar.gz ./scripts/a71-install.sh userdata
-# attendu : vérification existence/montage/racine, saisie exacte,
-#           mkfs ext4 (repli ext2), extraction, sync, umount
-```
-
-Vérifier ensuite le boot et `cat /etc/a71-install` (`mode=userdata`).
-
-## T10 — Noms des nœuds MMC dans l'initramfs
-
-**But** : confirmer la liste codée en dur de `initramfs/init`
-(`/dev/mmcblk1`, `/dev/mmcblk2`).
-
-Depuis un shell de l'initramfs ou depuis Linux démarré :
-
-```bash
-ls /sys/class/mmc_host
-ls -l /dev/mmcblk*
-cat /proc/cmdline
-```
-
-Noter le nœud réel de la carte SD et le reporter dans `docs/AUDIT.md` / le
-script si la liste doit être corrigée. Ne pas modifier à l'aveugle.
-
-## T11 — Profils `desktop-open` / `desktop-local`
-
-**But** : valider (ou invalider) les promesses GPU.
-
-```bash
-./install.sh --dry-run --profile desktop-open
-./install.sh --describe-profile desktop-local
-```
-
-Un test réel exige le firmware Samsung fourni localement et la procédure
-`docs/DESKTOP-LOCAL.md`. Tant que `eglChooseConfig` échoue, ne pas présenter
-le GPU comme fonctionnel.
-
-## T12 — Collecte matérielle carte SD (lecture seule)
-
-**But** : documenter les horloges, régulateurs, bus et GPIO réels avant
-d'écrire le chargeur bare-metal.
-
-```bash
-sudo ./scripts/collect-sd-hardware.sh --output /tmp/sd-hardware.txt
-```
-
-Attendu : un fichier texte contenant `mmc_host`, les cartes, `ios`, les
-horloges `sdcc`, les régulateurs `l6c`/`l9c`, le GPIO 69 et `dmesg`.
-
-Aucune écriture carte, aucun accès direct aux registres. Joindre le fichier
-au compte rendu (il ne contient ni clé ni secret).
-
-## Format de compte rendu
-
-Pour chaque test, indiquer :
-
-- date, modèle exact (`SM-A715F` ou `SM-A715F/DS`), version du noyau
-  (`uname -r`), hash de la base utilisée ;
-- commande exacte et sortie (copier-coller, pas de résumé) ;
-- résultat : OK / ÉCHEC / NON CONCLUANT ;
-- si ÉCHEC : `dmesg` complet et `scripts/collect-a71-runtime-logs.sh` si
-  possible.
+| Test | Date | Résultat | Notes |
+|---|---|---|---|
+| T-A | | non testé | |
+| T-B | | non testé | |
+| T-C | | non testé | |
+| T-D | | non testé | |
+| T-E | | non testé | |
+| T-F | | non testé | |
+| T-G | | non testé | |
+| T-H | | non testé | |
+| T-I | | non testé | |
+| T-J | | non testé | |
+| T-K | | non testé | |

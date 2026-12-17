@@ -96,7 +96,7 @@ Reprendre à une étape, ou forcer une reconstruction :
 ```
 
 Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
-rootfs initramfs image dtb uboot finalize ext4 sd`.
+rootfs initramfs image dtb uboot heimdall finalize ext4 sd`.
 
 Sorties :
 
@@ -104,10 +104,12 @@ Sorties :
 work/sdcard/A71ROOT.ext4
 work/sdcard/a71-sd.img
 out/uboot/sdboot/boot-uboot-sdboot.img
+build/tools/heimdall/bin/heimdall
 ```
 
-Les noyaux et U-Boot ne sont pas vendorees : `fetch-sources.sh` clone les
+Les noyaux et U-Boot ne sont pas vendorés : `fetch-sources.sh` clone les
 commits exacts de `manifest.yaml` dans `src/kernel` et `build/uboot-src`.
+Heimdall est compilé depuis `v1.4.2` avec deux patchs versionnés.
 
 ### 4. Repérer la carte SD
 
@@ -133,7 +135,8 @@ Puis pour de vrai :
 ```bash
 sudo ./install.sh sd --device /dev/sdX \
     --hostname a71 --timezone Indian/Reunion \
-    --ssh-key ~/.ssh/id_ed25519.pub
+    --ssh-key ~/.ssh/id_ed25519.pub \
+    --root-password
 ```
 
 L'installateur :
@@ -142,11 +145,12 @@ L'installateur :
 2. refuse un disque non amovible, monté, swap ou système ;
 3. écrit `a71-sd.img` (la carte est **entièrement effacée**) ;
 4. étend `A71ROOT` à toute la capacité de la carte ;
-5. applique le nom d'hôte, le fuseau et la clé publique root ;
+5. applique le nom d'hôte, le fuseau, la clé publique et le mot de passe root ;
 6. peut flasher U-Boot sdboot avec `--flash-sdboot`.
 
 Options utiles : `--no-expand`, `--verify-only`, `--root-password`,
-`--password-auth`, `--flash-sdboot`, `--uboot-image FILE`, `--yes`.
+`--root-password-file FILE`, `--password-auth`, `--flash-sdboot`,
+`--boot-backup FILE`, `--uboot-image FILE`, `--yes`.
 
 Alternative interactive :
 
@@ -164,7 +168,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./install.sh flash
+sudo ./install.sh flash --boot-backup ~/boot-backup.img
 ```
 
 Le script attend le Download mode et écrit uniquement `BOOT` avec
@@ -183,7 +187,7 @@ retombe en fastboot.
 
 Rebrancher l'USB au PC. Le téléphone expose :
 
-- `/dev/ttyACM0` : console `login` root sur `ttyGS0` ;
+- `/dev/ttyACM0` : console `login` root sur `ttyGS0` (mot de passe obligatoire) ;
 - `usb0` : `172.16.42.1/24` (RNDIS) ;
 - `usb1` : `172.16.43.1/24` (ECM).
 
@@ -292,6 +296,8 @@ Détails et limites : [`docs/AUDIT.md`](docs/AUDIT.md).
 - [QUICKSTART](docs/QUICKSTART.md) — version courte
 - [BUILD](docs/BUILD.md) — construction et couches
 - [REPRODUCIBILITY](docs/REPRODUCIBILITY.md) — versions figées et rebuild
+- [GIT-HYGIENE](docs/GIT-HYGIENE.md) — taille de l'historique et clones
+- [CHANGELOG](CHANGELOG.md) — version 0.2.0
 - [USB-SSH](docs/USB-SSH.md) — réseau USB et SSH
 - [TROUBLESHOOTING](docs/TROUBLESHOOTING.md) — pannes connues
 - [A-TESTER](docs/A-TESTER.md) — ce qui reste à valider sur le téléphone

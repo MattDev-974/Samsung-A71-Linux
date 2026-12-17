@@ -20,9 +20,9 @@
 
 project:
   name: Samsung A71 Linux Installer
-  version: 0.1.0
-  status: phase-3-increment-3a2
-  unsupported_note: aucune restauration Android dans cette version
+  version: 0.2.0
+  status: sdboot-valide-appareil-2026-12-17
+  unsupported_note: restauration Android non testee (voir docs/A-TESTER.md T-H)
 
 device:
   name: Samsung Galaxy A71 4G
@@ -41,7 +41,7 @@ kernel:
   commit: 5d80fcdbbb3fbf399d3db66b0f14497d11c9489a
   source_version: 6.18.0-rc1
   expected_release: 6.18.0-rc1-a71+
-  built_release: TODO_BUILD
+  built_release: 6.18.0-rc1-a71+
   dts_source: arch/arm64/boot/dts/qcom/sm7150-samsung-a715f.dts
   dtb_output: arch/arm64/boot/dts/qcom/sm7150-samsung-a715f.dtb
   signature_status: unsigned
@@ -129,7 +129,7 @@ uboot:
   version: 2027.01-rc4
   config: qcom_defconfig + board/qualcomm/qcom-phone.config + configs/a71.config
   integrations: uboot/configs, uboot/dts, uboot/env, uboot/patches
-  validation_status: provisional
+  validation_status: validated_device_2026_12_17
 
 # Heimdall : outil de flash USB (partition BOOT uniquement) compile depuis les
 # sources. La PR #478 amont (reset USB avant handshake) n'est pas fusionnee :
@@ -141,13 +141,13 @@ heimdall:
   version: v1.4.2
   patches_csv: tools/heimdall/patches/0001-reset-usb-before-handshake.patch,tools/heimdall/patches/0002-handshake-timeout-5s.patch
   patch_origin: PR_478_non_mergee_plus_handshake_5s_reconstruits
-  validation_status: not_tested
+  validation_status: built_not_device_tested
 
 # DTB Android : fourni par l'utilisateur (image boot Android/LineageOS de son
 # propre SM-A715F). Aucun telechargement, aucune extraction automatique.
 android_dtb:
   source: user_provided_boot_image
-  validation_status: TODO_VERIFIER
+  validation_status: required_by_sboot_pending_T-J
 
 # Firmware WCN3990 : uniquement les fichiers officiels du paquet Arch
 # linux-firmware-atheros 1:20260916-1, deja decompresses depuis .zst.
@@ -173,16 +173,16 @@ firmware:
 # UNIQUEMENT de boot_image.validated.*. Les valeurs legacy_observed.* sont
 # conservees pour la tracabilite et ne doivent jamais etre consommees.
 boot_image:
-  validation_status: TODO_VERIFIER
+  validation_status: validated_device_2026_12_17
   validated:
-    header_version: TODO_VERIFIER
-    page_size: TODO_VERIFIER
-    kernel_addr: TODO_VERIFIER
-    ramdisk_addr: TODO_VERIFIER
-    tags_addr: TODO_VERIFIER
-    dtb_addr: TODO_VERIFIER
-    cmdline: TODO_VERIFIER
-    boot_partition_size: TODO_VERIFIER
+    header_version: 2
+    page_size: 4096
+    kernel_addr: 0x8000
+    ramdisk_addr: 0x1000000
+    tags_addr: 0x100
+    dtb_addr: 0x1f00000
+    cmdline: console=tty0 console=ttyMSM0,115200n8 consoleblank=0 loglevel=7
+    boot_partition_size: 67108864
 
 # Politique USB : le reseau USB n'est PAS garanti avant le montage de la
 # racine (aucun contrat d'inclusion des modules dans l'initramfs).

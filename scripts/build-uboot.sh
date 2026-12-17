@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build-uboot.sh - construit U-Boot pour le Galaxy A71 et assemble un boot.img
-#                 candidat UNTESTED, sans flasher.
+#                 une image candidate (statut dans STATUS.txt), sans flasher.
 #
 # Contrat conservé :
 #   kernel = u-boot.bin (U-Boot + DTB mainline A71 en fin de binaire)

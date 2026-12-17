@@ -363,8 +363,8 @@ module_count=not_checked
 arrêt : la source, le commit et la toolchain ont été validés, mais aucune cible
 `make` de compilation n'a été exécutée.
 
-`Image`, modules et DTB restent **non produits** ; `kernel.built_release` reste
-`TODO_BUILD`.
+`Image`, modules et DTB ont depuis été produits ; `kernel.built_release`
+vaut `6.18.0-rc1-a71+`.
 
 Installation des paquets : **action manuelle de l'utilisateur**, jamais exécutée
 par le pipeline. Exemples documentaires (Debian/Ubuntu) :
@@ -377,12 +377,12 @@ sudo apt install bc device-tree-compiler
 ## 9 quater. Intégration au rootfs (3A-2)
 
 `scripts/integrate-kernel-modules.sh` copie le rootfs de base, y installe les
-607 modules de `6.18.0-rc1-a71+` et génère les métadonnées `depmod`.
+581 modules de `6.18.0-rc1-a71+` et génère les métadonnées `depmod`.
 
 | Élément | Valeur observée |
 |---|---|
 | modules source | `work/kernel-build/modules-install/lib/modules/6.18.0-rc1-a71+` |
-| modules copiés | 607 → 607 (`modules-copy.diff` vide) |
+| modules copiés | 581 → 581 (`modules-copy.diff` vide) |
 | rootfs de base | **inchangé** (`rootfs_base_unchanged=yes`) |
 | depmod | `kmod version 34.2` (`/usr/bin/depmod`), SHA-256 `c0d22548…` |
 | isolation | `env -i LC_ALL=C LANG=C TZ=UTC PATH=/usr/bin:/bin`, `-b <rootfs> -C /dev/null` |
@@ -404,8 +404,8 @@ même hôte, même version.
 La fusion Kconfig, `olddefconfig`, la compilation `Image modules dtbs` et la
 reconstruction D1 ont réellement été exécutés. Deux builds indépendants
 donnent la même `Image` (`3f913942…`), le même DTB (`02ff9e74…`), les mêmes
-607 modules et la même configuration. Le manifeste conserve
-`kernel.built_release: TODO_BUILD` : il ne reçoit pas un résultat local. Aucun
+581 modules et la même configuration. Le manifeste porte désormais
+`kernel.built_release: 6.18.0-rc1-a71+`. Aucun
 test sur appareil n'a été effectué : `runtime_status: not_tested`,
 `validation_status: provisional`.
 
@@ -452,7 +452,7 @@ Depuis le passage à U-Boot, la config par défaut est
 
 ```text
 8675 lignes, SHA-256 cb2c9cb756f97935919b5bc364514e6907ee3f3e403d786d1a6d51f8fb58aff8
-extraite du noyau 6.18.0-rc1-a71+ de dist/boot.img
+extraite d'un ancien boot.img (tag v0.1-uniloader)
 ```
 
 Elle correspond au noyau qui affichait l'écran et exposait l'UDC, et elle

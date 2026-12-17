@@ -83,11 +83,12 @@ Installation réelle (la carte est effacée) :
 sudo ./install.sh sd --device /dev/sdX \
     --hostname a71 \
     --timezone Indian/Reunion \
-    --ssh-key ~/.ssh/id_ed25519.pub
+    --ssh-key ~/.ssh/id_ed25519.pub \
+    --root-password
 ```
 
 L'installateur écrit l'image MBR, étend `A71ROOT` à toute la carte, applique
-le nom d'hôte, le fuseau et la clé publique root.
+le nom d'hôte, le fuseau, la clé publique et le mot de passe root.
 
 Options :
 
@@ -115,7 +116,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./install.sh flash
+sudo ./install.sh flash --boot-backup ~/boot-backup.img
 ```
 
 Seule la partition `BOOT` est écrite.

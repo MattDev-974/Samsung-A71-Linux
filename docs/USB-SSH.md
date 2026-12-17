@@ -76,12 +76,11 @@ montante. Ce NAT est optionnel pour SSH local.
 | Source | PermitRootLogin | PasswordAuthentication | Clé |
 |---|---|---|---|
 | `repo/base` / `build-base.sh:127-136` | `prohibit-password` | `no` | oui |
-| `scripts/build-rootfs.sh:107-117` (legacy) | `yes` | `yes` | selon image |
-| `scripts/a71-setup.sh:199-217` | réponse utilisateur, défaut `prohibit-password` | `no` par défaut | `authorized_keys` si clé |
 | initramfs historique `work/compat/ir-ipv6` | `yes` | `yes` | `root/.ssh/authorized_keys` présent |
 
-La configuration exacte du système actuellement installé est `UNKNOWN` : le
-workspace contient plusieurs variantes. Ne jamais supposer un mot de passe.
+La configuration actuelle est celle de `base/etc/ssh/sshd_config` :
+`PermitRootLogin prohibit-password`, `PasswordAuthentication no`, clé
+uniquement. `install.sh sd --password-auth` l'ouvre explicitement.
 
 ### 3.3 Clés et secrets
 
@@ -98,8 +97,8 @@ Constats :
 - plusieurs `work/rootfs-*` historiques contiennent aussi des clés hôte
   privées et des `authorized_keys` ; ces artefacts ne doivent pas être
   publiés ;
-- les images `repo/dist/` inspectées n'embarquent pas de clé hôte privée
-  (l'archive `a71-base` n'en contient pas) ;
+- les anciennes images `dist/` (retirées du suivi) n'embarquaient pas de clé
+  hôte privée ;
 - le nouveau rootfs `work/rootfs/rootfs-functional` **ne contient aucune clé
   privée** (E1) ; il génère les clés hôte au premier démarrage via
   `etc/local.d/firstboot.start`.
