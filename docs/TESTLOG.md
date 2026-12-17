@@ -68,6 +68,31 @@ uniLoader. Voir `artifacts/boot-uniloader-fixed.img` et
 (créneau noyau 37 Mo) flashe à 100 % et atteint bien « Booting kernel… » ;
 il ne retombe plus en Download mode. Le noyau se fige ensuite, comme avant.
 
+## 2026-12-17 — U-Boot `safe` : premier contact USB (validé)
+
+Matériel : SM-A715F, **6 Go**, bootloader `A715FXXSBDXB1`.
+
+Image flashée : variante `safe` (U-Boot + DTB A71 avec les deux banques
+mémoire d'uniLoader, USB `peripheral`, fastboot au démarrage), hash de build
+`a885f7fe41d578436887bb70a672b9ce74ed189d37db55686b7a814ce5577411`.
+Flash `--BOOT` via heimdall 1.4.2 patché, sans autre partition touchée.
+
+Résultat après redémarrage :
+
+```text
+Bus 005 Device 007: ID 18d1:4ee0 Google Inc. Nexus/Pixel Device (fastboot)
+```
+
+Interprétation :
+
+- `sboot` **accepte** le `boot.img` U-Boot (en-tête v2 + DTB Android) ;
+- U-Boot **s'exécute** et expose le gadget fastboot `18d1:4ee0` ;
+- le chemin USB DWC3 + PHY QUSB2 + `dr_mode="peripheral"` fonctionne ;
+- le buffer fastboot est actif (pas de crash immédiat).
+
+Reste à collecter : `fastboot oem console`, `bdinfo`, `fdt print /memory`,
+`mmc list`. Le périphérique est en fastboot U-Boot, pas en fastboot Android.
+
 ## Conclusions
 
 - La chaîne de boot est correcte jusqu'au saut dans le noyau.
