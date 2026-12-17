@@ -86,13 +86,67 @@ est identique.
 5. Mettre à jour `manifest.yaml` (minirootfs officiel, SHA-256/SHA-512,
    taille) et `docs/PROVENANCE.md`.
 
+## Résultats `repro-check.sh` (2026-12-17)
+
+Commande exécutée sur l'hôte de développement :
+
+```text
+./scripts/repro-check.sh
+```
+
+Deux builds consécutifs de chaque étape (`--force`), même `SOURCE_DATE_EPOCH`
+(`1760369959`), mêmes sources et même toolchain. Rapport complet dans
+`work/reports/repro-check-*.txt`.
+
+| Étape | Artefact | Résultat |
+|---|---|---|
+| `dtb` | `out/a71-headless.dtb` | **identique** |
+| `base` | `out/a71-base.tar.gz` | **identique** |
+| `ext4` | `work/sdcard/A71ROOT.ext4` | **différent** — horodatages/checksums ext4 (`s_wtime`, tables d'inodes) |
+| `sd` | `work/sdcard/a71-sd.img` | **différent** — l'image SD reconstruit son `A71ROOT.ext4` ; même cause |
+| `image` | `out/Image-embedded` | **non exécuté ici** — `bison`/`flex` absents de l'hôte, le build noyau refuse de démarrer |
+| `initramfs` | `build/initramfs-root/initramfs.img` | **non exécuté ici** — dépend du noyau construit |
+| `uboot` | `boot-uboot-sdboot.img` / `u-boot.bin` | **non exécuté ici** — `bison`/`flex`/`xxd` absents |
+
+Le contenu logique de `A71ROOT.ext4` et de l'image SD reste identique (mêmes
+chemins, contenus, modes, UID/GID, label, UUID) ; seul le binaire diffère.
+C'est l'exception documentée de D-031, pas une régression.
+
+### Ce qui a été ajouté pour rendre la preuve possible
+
+- **R3 — marqueurs d'entrée** : `build.sh` écrit `work/markers/<etape>.sha256`
+  (hash des scripts, configs, manifeste, overlays). Une sortie existante n'est
+  réutilisée que si le marqueur correspond ; sinon l'étape et les suivantes
+  sont relancées. `--skip-existing --only ext4` permet de le vérifier.
+- **R4 — vermagic** : après `modules`, `rootfs` et `finalize`, `build.sh`
+  compare le vermagic d'un module du rootfs à `6.18.0-rc1-a71+` et échoue
+  sinon (repli `strings` si `modinfo` est absent).
+- **R7 — `BUILDINFO.txt`** : généré dans `out/` à chaque build (commit Git,
+  commits noyau/U-Boot, Alpine, toolchain, GCC, Python, e2fsprogs, hash des
+  artefacts).
+- **Correction `set -e`** : les étapes sont exécutées dans un sous-shell
+  autonome ; auparavant, un appel dans un `||` désactivait `errexit` et
+  `step_image` pouvait « réussir » après l'échec de `build-kernel.sh`.
+
+### Non fait / à faire
+
+- **R5** (`make olddefconfig` sans diff) : script non ajouté ; la config
+  `configs/a71-kernel.config` reste celle extraite de l'ancien `boot.img`
+  (tag `v0.1-uniloader`).
+- **R6** (`Dockerfile.build` + `--docker`) : non ajouté.
+- **R8** (test DTS vs DTB historique) : non ajouté ; les invariants mémoire/SD
+  restent couverts par `tests/uboot` et `check-uboot-image.py`.
+- **Deux répertoires propres** : `repro-check.sh` construit deux fois dans le
+  même arbre. La comparaison dans deux conteneurs/répertoires distincts reste
+  à faire (R6).
+
 ## Limites connues
 
-- **`dist/a71-base.tar.gz` n'est pas reproductible aujourd'hui.** Il a été
-  construit quand Alpine 3.22.7 était la version courante ; Alpine supprime les
-  anciennes révisions de paquets du CDN. Un rebuild actuel produit 3.22.8 et
-  donc un hash différent. `dist/` reste utilisable, mais n'est pas une preuve
-  de reproductibilité.
+- **`dist/a71-base.tar.gz` a été retiré du dépôt.** C'était un instantané
+  construit quand Alpine 3.22.7 était courant ; Alpine retire les anciennes
+  révisions du CDN, donc un rebuild actuel produit 3.22.8 et un hash
+  différent. Il reste accessible via le tag `v0.1-uniloader` et n'est plus
+  une source de vérité.
 - **`--allow-untrusted` reste nécessaire** : l'index `v3.22` est signé par une
   clé absente du paquet `alpine-keys` `2.5-r0`. Les archives d'outils sont donc
   vérifiées par SHA-256, les paquets sont téléchargés en HTTPS depuis le CDN
