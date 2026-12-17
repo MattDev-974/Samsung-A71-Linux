@@ -1,0 +1,38 @@
+#!/sbin/openrc-run
+# shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
+description="A71 USB ACM console on ttyGS0"
+
+depend() {
+    need a71-usb
+    after a71-usb
+}
+
+start() {
+    ebegin "Starting USB ACM console"
+    # Le gadget ACM est cree par a71-usb ; attendre ttyGS0 puis relancer
+    # un shell root a chaque deconnexion de l'hote.
+    (
+        i=0
+        while [ "$i" -lt 30 ]; do
+            [ -c /dev/ttyGS0 ] && break
+            i=$((i + 1))
+            sleep 1
+        done
+        while :; do
+            [ -c /dev/ttyGS0 ] || { sleep 1; continue; }
+            setsid sh -i </dev/ttyGS0 >/dev/ttyGS0 2>&1
+            sleep 1
+        done
+    ) &
+    echo $! > /run/a71-console.pid
+    eend 0
+}
+
+stop() {
+    ebegin "Stopping USB ACM console"
+    if [ -f /run/a71-console.pid ]; then
+        kill "$(cat /run/a71-console.pid)" 2>/dev/null || true
+        rm -f /run/a71-console.pid
+    fi
+    eend 0
+}

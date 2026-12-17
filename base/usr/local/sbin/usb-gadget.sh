@@ -47,6 +47,11 @@ start() {
 
         ln -sf "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
         ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/ecm.usb0"
+
+        # Console serie USB-C : garde un shell de debug meme quand le
+        # reseau USB est casse. Le service a71-console l'ouvre sur ttyGS0.
+        mkdir -p "$G/functions/acm.usb0"
+        ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
     fi
 
     # le controleur dwc3 enregistre son UDC de facon asynchrone : attendre

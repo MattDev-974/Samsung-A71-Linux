@@ -21,10 +21,12 @@ Source de vérité : `repo/base/` et l'initramfs historique extrait
 | configuration | `RNDIS + ECM` | 37 |
 | MaxPower | `250` | 38 |
 | RNDIS | `functions/rndis.usb0` | 40 |
+| ACM (console) | `functions/acm.usb0` | ajout U-Boot |
 | ECM | `functions/ecm.usb0` | 42 |
 | MAC RNDIS device | `02:1a:71:00:00:01` | 41 |
 | MAC ECM device | `02:1a:71:00:00:02` | 43 |
 | MAC ECM host | `02:1a:71:00:00:03` | 44 |
+| ACM | `ttyGS0` (hote `/dev/ttyACM0`) | ajout |
 | liens config | `configs/c.1/rndis.usb0`, `ecm.usb0` | 46-47 |
 
 L'UDC n'est pas codé en dur : le script attend une entrée dans
@@ -61,7 +63,8 @@ Services :
 
 | Service | Rôle | Dépendances |
 |---|---|---|
-| `a71-usb` | démarre le gadget | `need localmount`, `after devfs`, `before sshd` ; **ne fournit pas `net`** |
+| `a71-usb` | démarre le gadget (RNDIS+ECM+ACM) | `need localmount`, `after devfs`, `before sshd` ; **ne fournit pas `net`** |
+| `a71-console` | shell root sur `ttyGS0` | `need a71-usb`, `after a71-usb` |
 | `a71-net` | adresses, dnsmasq, DHCP | `need a71-usb`, `before sshd`, `provide net` |
 | `a71-route` | route par défaut auto-réparante | `need a71-net`, `after a71-net` |
 | `a71-clock` | NTP par IP + RTC | `need a71-net a71-route`, `before sshd` |
@@ -127,3 +130,13 @@ L'échec M2 venait de liens ConfigFS **relatifs**
 `repo/rootfs/usr/local/sbin/a71-usb-gadget` applique désormais cette logique :
 liens absolus et attente UDC de 30 s après création. Aucun secret de la
 référence n'a été copié.
+
+## 5. Console série USB-C
+
+Le gadget expose aussi une fonction ACM (`acm.usb0`). Le service
+`a71-console` attend `/dev/ttyGS0` puis relance un shell root
+(`setsid sh -i`) à chaque déconnexion de l'hôte. Côté PC :
+`/dev/ttyACM0`, 115200 8N1.
+
+C'est le canal de debug prioritaire quand le réseau USB ou l'écran ne
+fonctionnent pas.

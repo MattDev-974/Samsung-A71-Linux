@@ -171,7 +171,7 @@ for d in sysinit boot default shutdown; do mkdir -p "$R/etc/runlevels/$d"; done
 link() { ln -sf "/etc/init.d/$2" "$R/etc/runlevels/$1/$2"; }
 for s in devfs dmesg hwdrivers; do link sysinit "$s"; done
 for s in bootmisc hostname modules sysctl swap syslog; do link boot "$s"; done
-for s in sshd chronyd crond local a71-usb a71-net a71-route a71-clock; do link default "$s"; done
+for s in sshd chronyd crond local a71-usb a71-net a71-route a71-clock a71-console; do link default "$s"; done
 
 # liens busybox (créés par le script post-install du paquet, sauté ici)
 say "création des liens busybox"
