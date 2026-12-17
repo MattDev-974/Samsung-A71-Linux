@@ -124,8 +124,30 @@ montre :
   corrigé au boot) ;
 - `fastboot oem console` se termine proprement par `OKAY`.
 
-Reste à capturer : `bdinfo`, `fdt print /memory`, `mmc list`, et un
-`mmc info` avec une carte SD insérée.
+`bdinfo` confirme la carte mémoire de `safe` :
+
+```text
+DRAM bank 0 : 0x80000000, size 0x80000000  (2 Gio)
+DRAM bank 1 : 0x100000000, size 0xfcb00000 (~3,95 Gio)
+relocaddr   : 0x1fc8a9000
+LMB memory  : 0x80000000-0x1fcafffff, 0x17cb00000 bytes (~5,95 Gio)
+```
+
+`mmc list` montre le contrôleur SD :
+
+```text
+mmc@8804000: 2 (SD)
+```
+
+`fdt print /memory` a échoué car le pointeur de travail `fdt` n'était pas
+configuré ; c'est une erreur de commande, pas de mémoire. `scripts/uboot-diag.sh`
+fait maintenant `fdt addr $fdtcontroladdr` avant `fdt print`.
+
+`bdinfo` montre aussi `Video: framebuffer@9c000000 active` (simplefb), ce qui
+confirme la réservation écran.
+
+Reste à faire : insérer une microSD, `mmc rescan`, `mmc dev 2; mmc info`,
+puis passer au chargement du noyau depuis la SD.
 
 ## Conclusions
 

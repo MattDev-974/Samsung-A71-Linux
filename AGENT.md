@@ -28,13 +28,14 @@ au headless.
 | U-Boot sm7150 : build | **OK hors appareil** |
 | `boot.img` U-Boot candidat | **assemblé, validé, non flashé** |
 | Overlay DTB A71 (USB, SD) | **appliqué et vérifié** |
-| Mémoire U-Boot | `safe` : deux banques uniLoader ; `debug`/`base` : SMEM |
+| Mémoire U-Boot | **validée** : `safe` deux banques (bdinfo 5,95 Gio) ; `debug`/`base` : SMEM |
 | Environnement headless (fastboot au boot) | **ajouté** |
 | Validateur d'image avant flash | **ajouté, testé** |
 | Outil de diagnostic fastboot | **ajouté** |
 | Premier contact USB réel | **validé** (`18d1:4ee0`, 2026-12-17) |
 | `oem console` fiable | **validé le 2026-12-17** (`OKAY`, plus de flood) |
 | Pinctrl carte SD | **erreur de boot disparue ; carte SD à tester** |
+| Contrôleur SD | **lié** (`mmc@8804000: 2 (SD)`) ; carte non testée |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
@@ -210,9 +211,10 @@ Pas seulement « l'écran s'allume ».
 
 ### Étape 2 bis — Après le premier contact
 
-- [ ] `bdinfo` confirme la taille de RAM (6/8 Gio) et `fdt print /memory`
-      montre les deux banques de `safe` ;
-- [ ] `mmc list` voit la carte SD ;
+- [x] `bdinfo` confirme les deux banques de `safe` (~5,95 Gio) et
+      `relocaddr = 0x1fc8a9000` ;
+- [x] `mmc list` voit le contrôleur SD (`mmc@8804000: 2 (SD)`) ;
+- [ ] insérer une carte, `mmc rescan`, `mmc dev 2; mmc info` ;
 - [ ] tester `debug` (SMEM) : `fdt print /memory` vide, `bdinfo` identique ;
 - [ ] documenter les résultats dans `UBOOT-FIRST-FLASH.md` (fiche) et
   `DECOUVERTES.md`.

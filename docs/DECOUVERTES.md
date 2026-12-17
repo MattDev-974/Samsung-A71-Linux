@@ -488,9 +488,9 @@ de l'en-tête reste inutilisable comme source mémoire (son `/memory` est vide).
 
 À vérifier sur appareil :
 
-- `safe` : `fdt print /memory` doit montrer les deux banques, `bdinfo` doit
-  annoncer ~6 Gio (ou la taille réelle si le modèle est 8 Gio, dont 2 Gio
-  non utilisés) ;
+- `safe` : **validé sur appareil**, `bdinfo` montre les deux banques
+  (`0x80000000` + 2 Gio, `0x100000000` + `0xfcb00000`) et `relocaddr =
+  0x1fc8a9000` ;
 - `debug` : `fdt print /memory` doit rester vide, `bdinfo` doit annoncer la
   taille réelle lue dans SMEM.
 

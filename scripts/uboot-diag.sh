@@ -151,10 +151,12 @@ if [ "$DEFAULT_COMMANDS" = 1 ]; then
 version
 bdinfo
 mmc list
+mmc rescan
 mmc dev 2
 mmc info
 part list mmc 2
 regulator list
+fdt addr $fdtcontroladdr
 fdt print /memory
 fdt print /chosen
 fdt print /soc@0/mmc@8804000
