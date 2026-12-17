@@ -410,7 +410,7 @@ step_output() {
         initramfs) printf '%s\n' "$INITRAMFS_DIR/init" ;;
         image) printf '%s\n' "$REPO_ROOT/out/Image-embedded" ;;
         dtb) printf '%s\n' "$REPO_ROOT/out/a71-headless.dtb" ;;
-        uboot) printf '%s\n' "$REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img" ;;
+        uboot) printf '%s\n' "$REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot.img" ;;
         finalize) printf '%s\n' "$ROOTFS_FUNC/boot/Image-embedded" ;;
         ext4) printf '%s\n' "$REPO_ROOT/work/sdcard/A71ROOT.ext4" ;;
         sd) printf '%s\n' "$REPO_ROOT/work/sdcard/a71-sd.img" ;;
@@ -440,6 +440,6 @@ done
 
 say "build termine"
 say "image SD : $REPO_ROOT/work/sdcard/a71-sd.img"
-say "U-Boot   : $REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img"
+say "U-Boot   : $REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot.img"
 say "installation : sudo $REPO_ROOT/install.sh sd /dev/sdX"
 exit "$EXIT_OK"

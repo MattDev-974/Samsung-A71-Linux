@@ -49,7 +49,7 @@ Sorties :
 ```text
 work/sdcard/A71ROOT.ext4
 work/sdcard/a71-sd.img
-out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
+out/uboot/sdboot/boot-uboot-sdboot.img
 ```
 
 Reprendre ou forcer une étape :
@@ -95,9 +95,11 @@ Options :
 |---|---|
 | `--no-expand` | garder la partition de 1 Gio |
 | `--verify-only` | vérifier image + carte sans écrire |
-| `--root-password` | demander un mot de passe root (console) |
+| `--root-password` | demander le mot de passe root (obligatoire) |
+| `--root-password-file FILE` | mot de passe root depuis un fichier |
 | `--password-auth` | autoriser SSH par mot de passe (déconseillé) |
 | `--flash-sdboot` | flasher U-Boot après l'installation |
+| `--boot-backup FILE` | sauvegarde de `BOOT` exigée pour le flash |
 | `--uboot-image FILE` | autre image U-Boot |
 | `--yes` | ne pas redemander le chemin du périphérique |
 
@@ -130,7 +132,7 @@ manque, U-Boot retombe en fastboot.
 
 Rebrancher l'USB au PC :
 
-- `/dev/ttyACM0` : console root (`a71-console`) ;
+- `/dev/ttyACM0` : console `login` root (`a71-console`, mot de passe) ;
 - `usb0` : `172.16.42.1/24` (RNDIS + DHCP) ;
 - `usb1` : `172.16.43.1/24` (ECM).
 
@@ -175,7 +177,7 @@ sudo heimdall flash --BOOT /chemin/vers/boot-android.img
 | Écran noir, pas d'USB | attendre 90 s, vérifier `lsusb | grep 1d6b` |
 | Pas de `/dev/ttyACM0` | vérifier `usb0`/`usb1` sur le PC, rebrancher |
 | Pas d'adresse `172.16.42.x` | DHCP du téléphone : `ip addr` côté PC, rebrancher |
-| SSH refusé | clé absente de `/root/.ssh/authorized_keys` ; utiliser la console ACM |
+| SSH refusé | clé absente de `/root/.ssh/authorized_keys` ; utiliser la console ACM et le mot de passe root |
 | `rc-service: not found` | tu es dans l'initramfs de test, pas dans le rootfs |
 
 Dépannage complet : [TROUBLESHOOTING.md](TROUBLESHOOTING.md).

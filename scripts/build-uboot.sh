@@ -19,7 +19,7 @@
 # en fastboot USB (a71-fastboot.env) ; sdboot charge /boot/Image-embedded et
 # le DTB depuis la SD, avec fastboot en secours.
 #
-# Sortie par défaut : out/uboot/$VARIANT/boot-uboot-$VARIANT-UNTESTED.img
+# Sortie par défaut : out/uboot/$VARIANT/boot-uboot-$VARIANT.img
 # Prérequis hôte : git make gzip curl python3 bison flex xxd truncate
 #                  + toolchain Bootlin épinglée (ou CROSS_COMPILE).
 set -Eeuo pipefail
@@ -44,7 +44,7 @@ esac
 SRC="$ROOT/build/uboot-src"
 BUILD="$ROOT/build/uboot-build"
 OUTDIR=${A71_UBOOT_OUT:-$ROOT/out/uboot/$VARIANT}
-IMG="$OUTDIR/boot-uboot-$VARIANT-UNTESTED.img"
+IMG="$OUTDIR/boot-uboot-$VARIANT.img"
 
 for _tool in git make gzip curl python3 bison flex xxd truncate sha256sum; do
     command -v "$_tool" >/dev/null 2>&1 ||
@@ -165,11 +165,17 @@ if [ "$VARIANT" = "safe" ] || [ "$VARIANT" = "sdboot" ]; then
 else
     MEM_DESC="SMEM (carte réelle)"
 fi
-cat >"$OUTDIR/UNTESTED.txt" <<EOF
-UNTESTED / NOT_FLASHABLE
-Image candidate U-Boot pour Galaxy A71.
+if [ "$VARIANT" = "sdboot" ]; then
+    STATUS_LINE="VALIDE APPAREIL le 2026-12-17 (SM-A715F) — voir docs/BASELINE-2026-12-17.md"
+    FLASH_LINE="Flasher avec : sudo ./install.sh flash --boot-backup FILE"
+else
+    STATUS_LINE="NON TESTE / NE PAS FLASHER sans procedure de rollback"
+    FLASH_LINE="Flasher uniquement apres validation sur appareil et sauvegarde de BOOT."
+fi
+cat >"$OUTDIR/STATUS.txt" <<EOF
+${STATUS_LINE}
+Image U-Boot pour Galaxy A71.
 Variante : ${VARIANT} (base|debug|safe|sdboot)
-Aucun test appareil, aucun flash.
 U-Boot ${UBOOT_COMMIT}
 Kernel Linux ${LINUX_COMMIT}
 DTB Android : artifacts/android.dtb (en-tête, obligatoire pour sboot)
@@ -177,6 +183,7 @@ DTB U-Boot  : sm7150-samsung-a715f.dtb (ajouté à u-boot.bin)
 Mémoire     : ${MEM_DESC}
 Environnement : ${ENV_DESC}
 Rollback    : garder un boot.img Android d'origine (docs/FLASH-AND-ROLLBACK.md).
+${FLASH_LINE}
 Procédure   : docs/UBOOT-FIRST-FLASH.md
 EOF
 
@@ -184,4 +191,4 @@ info "variante : $VARIANT"
 info "image candidate : $IMG"
 cat "$OUTDIR/header.txt"
 cat "$OUTDIR/SHA256SUMS"
-info "NON TESTÉ : ne pas flasher sans procédure de rollback."
+info "statut : $STATUS_LINE"

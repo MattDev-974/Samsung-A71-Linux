@@ -7,7 +7,7 @@ Android, ramdisk vide, 64 Mio) puis le DTB U-Boot embarque dans le noyau
 
 Lecture seule, aucune dependance hors stdlib. A lancer avant tout flash :
 
-  scripts/check-uboot-image.py --image out/uboot/debug/boot-uboot-debug-UNTESTED.img
+  scripts/check-uboot-image.py --image out/uboot/sdboot/boot-uboot-sdboot.img
 
 Codes de sortie : 0 valide, 2 usage, 3 fichier absent, 4 contrat viole.
 """

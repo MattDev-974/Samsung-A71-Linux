@@ -100,7 +100,7 @@ Sorties :
 ```text
 work/sdcard/A71ROOT.ext4
 work/sdcard/a71-sd.img
-out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img
+out/uboot/sdboot/boot-uboot-sdboot.img
 ```
 
 Les noyaux et U-Boot ne sont pas vendorees : `fetch-sources.sh` clone les
@@ -165,7 +165,7 @@ sudo ./install.sh flash
 ```
 
 Le script attend le Download mode et écrit uniquement `BOOT` avec
-`out/uboot/sdboot/boot-uboot-sdboot-UNTESTED.img`.
+`out/uboot/sdboot/boot-uboot-sdboot.img`.
 
 ### 7. Premier démarrage
 
@@ -180,7 +180,7 @@ retombe en fastboot.
 
 Rebrancher l'USB au PC. Le téléphone expose :
 
-- `/dev/ttyACM0` : console root sur `ttyGS0` ;
+- `/dev/ttyACM0` : console `login` root sur `ttyGS0` ;
 - `usb0` : `172.16.42.1/24` (RNDIS) ;
 - `usb1` : `172.16.43.1/24` (ECM).
 

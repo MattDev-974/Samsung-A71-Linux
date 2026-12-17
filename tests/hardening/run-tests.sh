@@ -73,13 +73,23 @@ case " $* " in
 esac
 exit 0
 EOF
-for name in mkfs.ext4 wipefs mount umount dd resize2fs e2fsck debugfs partprobe; do
+for name in mkfs.ext4 wipefs mount umount dd resize2fs e2fsck partprobe; do
     cat >"$BIN/$name" <<EOF
 #!/bin/sh
 printf '%s %s\n' "$name" "\$*" >>"\${A71_STUB_LOG:-/dev/null}"
 exit 0
 EOF
 done
+cat >"$BIN/debugfs" <<'EOF'
+#!/bin/sh
+printf 'debugfs %s\n' "$*" >>"${A71_STUB_LOG:-/dev/null}"
+[ "${STUB_DEBUGFS_BAD:-0}" = 1 ] && exit 0
+case " $* " in
+  *show_super_stats*) printf 'Filesystem volume name:   A71ROOT\n' ;;
+  *) printf 'Inode: 1   Type: regular\n' ;;
+esac
+exit 0
+EOF
 cat >"$BIN/lsusb" <<'EOF'
 #!/bin/sh
 printf '%s\n' "${STUB_LSUSB:-Bus 001 Device 002: ID 04e8:685d Samsung Download}"
@@ -142,6 +152,10 @@ check "image absente refusee" 4 "$(env PATH="$BIN:/usr/bin:/bin" A71_DG_TEST_MOD
     "$ROOT/install.sh" sd "$FAKE" --image "$TMP/absente.img" --dry-run >/dev/null 2>&1; echo $?)"
 check "hash d'image faux refuse" 4 "$(printf '%064d\n' 0 >"$FAKE_IMG.sha256.bad"; mv "$FAKE_IMG.sha256" "$FAKE_IMG.sha256.good"; mv "$FAKE_IMG.sha256.bad" "$FAKE_IMG.sha256"; \
     run_install --dry-run; mv "$FAKE_IMG.sha256.good" "$FAKE_IMG.sha256")"
+check "image sans /boot/Image-embedded refusee" 4 "$(STUB_DEBUGFS_BAD=1 run_install --dry-run)"
+check "mot de passe root obligatoire" 6 "$(run_install --yes)"
+check "fichier mot de passe absent refuse" 6 "$(run_install --dry-run --root-password-file "$TMP/absent.pass")"
+check "cle SSH par defaut hors /root" 0 "$(grep -q 'getent passwd' "$ROOT/scripts/internal/install-disk.sh" && grep -q 'SUDO_USER' "$ROOT/scripts/internal/install-disk.sh" && echo 0 || echo 1)"
 check "nom d'hote invalide refuse" 2 "$(run_install --dry-run --hostname 'a71 bad')"
 check "fuseau invalide refuse" 2 "$(run_install --dry-run --timezone '../etc/passwd')"
 check "argument inconnu refuse" 2 "$("$ROOT/install.sh" sd "$FAKE" --inexistant >/dev/null 2>&1; echo $?)"
@@ -157,6 +171,33 @@ printf 'firmware' >"$TMP/blobs/image.mdt"
 check "blob .mbn refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blobs" >/dev/null 2>&1; echo $?)"
 rm -f "$TMP/blobs/a615_zap.mbn"
 check "blob .mdt refuse" 1 "$("$ROOT/scripts/check-no-blobs.sh" --path "$TMP/blobs" >/dev/null 2>&1; echo $?)"
+
+printf '\nCoherence image SD / U-Boot\n'
+if command -v mke2fs >/dev/null 2>&1 && command -v debugfs >/dev/null 2>&1; then
+    SD_IMG="$TMP/sd.img"
+    truncate -s 16M "$SD_IMG"
+    python3 - "$SD_IMG" <<'PY'
+import struct, sys
+with open(sys.argv[1], "r+b") as fh:
+    entry = bytearray(16)
+    entry[4] = 0x83
+    struct.pack_into("<II", entry, 8, 2048, 8192)
+    fh.seek(446); fh.write(entry)
+    fh.seek(510); fh.write(b"\x55\xaa")
+PY
+    mke2fs -q -F -L A71ROOT -E offset=1048576 "$SD_IMG" 8M
+    printf 'kernel' >"$TMP/k"; printf 'dtb' >"$TMP/d"; printf '3.22.8\n' >"$TMP/rel"
+    debugfs -w -R 'mkdir /boot' "$SD_IMG?offset=1048576" >/dev/null 2>&1
+    debugfs -w -R 'mkdir /etc' "$SD_IMG?offset=1048576" >/dev/null 2>&1
+    debugfs -w -R "write $TMP/k /boot/Image-embedded" "$SD_IMG?offset=1048576" >/dev/null 2>&1
+    debugfs -w -R "write $TMP/d /boot/a71-headless.dtb" "$SD_IMG?offset=1048576" >/dev/null 2>&1
+    debugfs -w -R "write $TMP/rel /etc/alpine-release" "$SD_IMG?offset=1048576" >/dev/null 2>&1
+    check "image SD coherente avec mmc 2:1" 0 "$(python3 "$ROOT/scripts/check-sd-image.py" --image "$SD_IMG" >/dev/null 2>&1; echo $?)"
+    printf '%s\n' "sdboot=ext4load mmc 2:2 \${kernel_addr_r} /boot/Image-embedded" >"$TMP/bad.env"
+    check "partition U-Boot incoherente refusee" 1 "$(python3 "$ROOT/scripts/check-sd-image.py" --image "$SD_IMG" --env "$TMP/bad.env" >/dev/null 2>&1; echo $?)"
+else
+    printf '  (ignore) mke2fs/debugfs absents\n'
+fi
 
 printf '\n---------------------------------------------\n'
 printf 'Resultat garde-fous : %d reussite(s), %d echec(s)\n' "$PASS" "$FAIL"
