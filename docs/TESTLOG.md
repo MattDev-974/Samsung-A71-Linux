@@ -164,8 +164,23 @@ détectée en 4-bit/50 MHz.
 `uboot-diag.sh` renvoyait « Empty console » : il passait `oem run:<cmd>` en un
 seul argument. Corrigé en `fastboot oem "run:<cmd>"` (deux arguments).
 
-Reste à faire : `part list mmc 2`, lister les partitions, puis charger
-`Image`/DTB/initramfs depuis la SD.
+Partitionnement de la carte : MBR/DOS, **une seule partition** de 1 Gio
+(type 83, ext4), rootfs Alpine complet (`bin`, `etc`, `init`, `lib`…), sans
+`/boot` ni noyau.
+
+`dist/boot.img` contient en fait le noyau cible 6.18.0-rc1-a71+, le DTB A71
+et l'initramfs du projet (D-027). Extraction :
+
+```text
+out/linux-boot/Image-a71          41 280 904 o
+out/linux-boot/a71.dtb                88 332 o
+out/linux-boot/initramfs.cpio.gz  15 428 599 o
+out/linux-boot/boot-linux-test.img 56 807 424 o
+```
+
+Test prévu : `fastboot boot boot-linux-test.img` (boot RAM, sans écrire sur
+`BOOT` ni sur la SD). Si le noyau démarre, l'initramfs monte `/dev/mmcblk2p1`
+et fait `switch_root` vers le rootfs Alpine.
 
 ## Conclusions
 

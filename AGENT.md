@@ -97,6 +97,7 @@ docs/A-TESTER.md               procédures appareil (T1…T12)
 scripts/build-uboot.sh         build U-Boot + boot.img candidat
 scripts/check-uboot-image.py   validateur image avant flash
 scripts/uboot-diag.sh          logs fastboot + diagnostics lecture seule
+scripts/extract-linux-boot.py  extrait Image + DTB + initramfs de dist
 uboot/configs/a71.config       fragment de config
 uboot/env/a71-fastboot.env     env headless (fastboot au boot)
 uboot/patches/                 patches U-Boot (DWC3, D-025)
@@ -281,3 +282,6 @@ cat out/uboot/safe/header.txt
   `18d1:4ee0`, `getvar` répond. `oem console` échoue par overflow du buffer
   à cause du flood DWC3 (D-025) ; patch + buffer 64 Kio. Le pinctrl SM7150
   oublie `sdc2_data` (D-026) ; patch. Image `safe` reconstruite.
+- 2026-12-17 : carte SD validée (SA32G, 28,9 Gio, 4-bit/50 MHz), rootfs
+  ext4 de 1 Gio. `dist/boot.img` contient le noyau 6.18 + DTB + initramfs
+  (D-027) ; extracteur ajouté, image de boot RAM prête pour `fastboot boot`.

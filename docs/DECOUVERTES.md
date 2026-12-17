@@ -61,6 +61,7 @@ Règles :
 | D-024 | Buffer fastboot : adresse Kconfig hors RAM, utiliser LMB | [V] |
 | D-025 | `oem console` : boucle DWC3 et overflow du buffer | [V] [N] |
 | D-026 | pinctrl SM7150 : `sdc2_data` absent de la table | [V] [N] |
+| D-027 | `dist/boot.img` contient noyau 6.18 + DTB + initramfs | [V] [N] |
 
 ---
 
@@ -632,6 +633,32 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-027 — `dist/boot.img` contient noyau 6.18 + DTB + initramfs
+
+**Confiance : [V]** pour l'extraction, **[N]** pour le boot via U-Boot.
+Découvert le 2026-12-17.
+
+La section kernel de `dist/boot.img` (41 280 904 o) n'est pas un simple
+bootloader : elle contient un **noyau Linux ARM64 6.18.0-rc1-a71+**, le DTB
+mainline A71 (`1a06b9e4…`, 88 332 o) et un **initramfs gzip de 15,4 Mo**
+(33,1 Mo décompressé) dont le script `/init` est le sélecteur de mode a71
+(`switch_root` vers `/dev/mmcblk2p1`). Le noyau a `CONFIG_EXT4_FS=y`,
+`CONFIG_MMC_SDHCI_MSM=y` et les modules du rootfs sont en
+`/lib/modules/6.18.0-rc1-a71+`.
+
+`scripts/extract-linux-boot.py` extrait de `dist/boot.img` :
+
+```text
+out/linux-boot/Image-a71          41 280 904 o
+out/linux-boot/a71.dtb                88 332 o
+out/linux-boot/initramfs.cpio.gz  15 428 599 o
+```
+
+Ces fichiers permettent un **boot RAM** via `fastboot boot` (sans toucher à
+`BOOT` ni à la SD), puis un boot persistant depuis `/boot` de la SD.
+
+--- 
 
 ## D-026 — pinctrl SM7150 : `sdc2_data` absent de la table
 
