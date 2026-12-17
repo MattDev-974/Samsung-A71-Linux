@@ -73,6 +73,14 @@ if ! command -v bc >/dev/null 2>&1 && [ ! -x "$ROOT/build/tools/bcroot/usr/bin/b
     tar --zstd -xf "$tmp" -C "$ROOT/build/tools/bcroot"
 fi
 
+# Les chemins utilisateur sont relatifs au depot, pas a src/kernel.
+if [ -n "${A71_KERNEL_CONFIG:-}" ]; then
+    case "$A71_KERNEL_CONFIG" in
+        /*) ;;
+        *) A71_KERNEL_CONFIG="$ROOT/$A71_KERNEL_CONFIG" ;;
+    esac
+fi
+
 cd "$KSRC"
 export ARCH=arm64 CROSS_COMPILE="$TC"
 command -v bc >/dev/null 2>&1 || export PATH="$ROOT/build/tools/bcroot/usr/bin:$PATH"

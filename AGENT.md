@@ -42,6 +42,8 @@ au headless.
 | Image de test RAM propre | **artefacts écran** (DRM_MSM absent, D-029) |
 | Variante headless | **prête** (`boot-linux-headless-test.img`) |
 | Noyau config dist | **construit** (écran + PHY USB en dur) |
+| Rootfs 3.22.8 + image SD | **construits** (`work/sdcard/a71-sd.img`) |
+| Écriture SD + boot à froid | **à faire** |
 | Images display/headless-dist | **prêtes**, test appareil à faire |
 | Panic rootfs | **initramfs corrigé** : scan de tous les `mmcblk*` |
 | Kernel + initramfs intégré | **construit** (`out/Image-embedded`) |

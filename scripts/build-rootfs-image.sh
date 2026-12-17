@@ -24,6 +24,7 @@ EXIT_VERIFY=5
 EXIT_OUTPUT=6
 
 DEFAULT_SIZE=1073741824   # 1 GiB : marge documentee, tres loin des 29 Gio
+EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 DEFAULT_INODES=16384
 POLICY="$REPO_ROOT/configs/rootfs-mode-policy.txt"
 HELPER="$REPO_ROOT/scripts/ext4-manifest.py"
@@ -213,8 +214,8 @@ verify_image() {
         die_code "$EXIT_VERIFY" "boot.img dans l'image"
     [ "$(grep -c '^P:' "$extract/lib/apk/db/installed" 2>/dev/null || echo 0)" = "$PACKAGE_COUNT" ] ||
         die_code "$EXIT_VERIFY" "$PACKAGE_COUNT paquets attendus"
-    [ "$(find "$extract/lib/modules/6.18.0-rc1-a71+" -name '*.ko' | wc -l)" = "607" ] ||
-        die_code "$EXIT_VERIFY" "607 modules attendus"
+    [ "$(find "$extract/lib/modules/6.18.0-rc1-a71+" -name '*.ko' | wc -l)" = "$EXPECTED_MODULES" ] ||
+        die_code "$EXIT_VERIFY" "$EXPECTED_MODULES modules attendus"
     [ -f "$extract/lib/modules/6.18.0-rc1-a71+/modules.dep" ] ||
         die_code "$EXIT_VERIFY" "modules.dep absent"
     [ "$(tr -d '\r\n' <"$extract/etc/alpine-release")" = "3.22.8" ] ||

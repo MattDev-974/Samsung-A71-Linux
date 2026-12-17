@@ -26,6 +26,7 @@ CARD_REF=30979129344
 START_LBA=2048
 DISK_ID=0xa71a71a7
 MARGIN_MIN=$((512 * 1024 * 1024))
+EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 
 say() { printf '%s: %s\n' "$PROG" "$*" >&2; }
 usage_error() { say "$1"; printf 'Utilise --help.\n' >&2; exit "$EXIT_USAGE"; }
@@ -186,8 +187,8 @@ PY
         die_code "$EXIT_VERIFY" "$PKG_COUNT paquets extraits"
     tree=$(mktemp -d /tmp/a71-h3-tree-XXXXXXXX) || die_code "$EXIT_VERIFY" "arbre temporaire"
     debugfs -R "rdump / $tree" "$extract" >/dev/null 2>&1 || true
-    [ "$(find "$tree/lib/modules/6.18.0-rc1-a71+" -name '*.ko' | wc -l)" = "607" ] ||
-        die_code "$EXIT_VERIFY" "607 modules extraits"
+    [ "$(find "$tree/lib/modules/6.18.0-rc1-a71+" -name '*.ko' | wc -l)" = "$EXPECTED_MODULES" ] ||
+        die_code "$EXIT_VERIFY" "$EXPECTED_MODULES modules extraits"
     [ -s "$tree/lib/modules/6.18.0-rc1-a71+/modules.dep" ] ||
         die_code "$EXIT_VERIFY" "modules.dep extrait"
     [ "$(grep -c '^P:' "$tree/lib/apk/db/installed" 2>/dev/null || echo 0)" = "$PKG_COUNT" ] ||

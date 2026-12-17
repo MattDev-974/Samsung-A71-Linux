@@ -68,7 +68,7 @@ EOF
 
 # Paquets : liste justifiee dans docs/ROOTFS.md
 PACKAGES=(
-    alpine-base openrc busybox busybox-openrc ca-certificates
+    alpine-base openrc busybox busybox-openrc busybox-suid ca-certificates
     iproute2 openssh-server e2fsprogs util-linux kmod dhcpcd chrony dnsmasq
 )
 
@@ -116,6 +116,8 @@ mval() {
     printf '%s\n' "$v"
 }
 EXPECTED_RELEASE=$(mval kernel.expected_release)
+# Config A71 (dist) : 581 modules ; pmaports en avait 607.
+EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 DIST_VERSION=$(mval distribution.version)
 MINIROOTFS_SHA=$(mval distribution.minirootfs_sha256)
 MINIROOTFS_ARCHIVE=${MINIROOTFS_ARCHIVE:-"$REPO_ROOT/../work/rootfs-cache/downloads/sha256/$MINIROOTFS_SHA"}
@@ -297,7 +299,7 @@ done
 [ -e "$WORK/etc/init.d/sshd" ] && ln -sfn /etc/init.d/sshd "$WORK/etc/runlevels/default/sshd"
 [ -e "$WORK/etc/init.d/chronyd" ] && ln -sfn /etc/init.d/chronyd "$WORK/etc/runlevels/default/chronyd"
 [ -e "$WORK/etc/init.d/syslog" ] && ln -sfn /etc/init.d/syslog "$WORK/etc/runlevels/boot/syslog"
-for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock; do
+for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock a71-console; do
     [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/default/$svc"
 done
 mkdir -p "$WORK/root/.ssh"
@@ -352,7 +354,7 @@ if [ -d "$REPO_ROOT/rootfs" ]; then
 fi
 mkdir -p "$WORK/root/.ssh"
 chmod 0700 "$WORK/root/.ssh"
-for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock; do
+for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock a71-console; do
     [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/default/$svc"
 done
 
@@ -394,7 +396,7 @@ awk -F'\t' '$1=="bin/busybox" && $2=="f" && $3=="0755" && $6 ~ /^apk:busybox-/ {
 [ "$(tr -d '\r\n' <"$WORK/etc/apk/arch")" = "aarch64" ] ||
     die_code "$EXIT_FINAL" "architecture modifiee"
 [ -d "$WORK/lib/modules/$EXPECTED_RELEASE" ] || die_code "$EXIT_FINAL" "modules absents"
-[ "$(find "$WORK/lib/modules/$EXPECTED_RELEASE" -name '*.ko' | wc -l)" = "607" ] ||
+[ "$(find "$WORK/lib/modules/$EXPECTED_RELEASE" -name '*.ko' | wc -l)" = "$EXPECTED_MODULES" ] ||
     die_code "$EXIT_FINAL" "comptage de modules inattendu"
 if find "$WORK" \( -type b -o -type c -o -type p -o -type s \) 2>/dev/null | grep -q .; then
     die_code "$EXIT_FINAL" "fichier special dans la sortie"
@@ -489,6 +491,6 @@ mv "$WORK" "$OUT_DIR" || die_code "$EXIT_OUTPUT" "publication atomique impossibl
 WORK=""
 
 say "rootfs fonctionnel : $OUT_DIR"
-say "paquets : $(wc -l <"$OUT_DIR/reports/packages.txt") · modules : 607"
+say "paquets : $(wc -l <"$OUT_DIR/reports/packages.txt") · modules : $EXPECTED_MODULES"
 say "modes : $(awk -F= '/^mode_changes=/{print $2}' "$OUT_DIR/reports/mode-application.txt") correction(s), source inchangee"
 exit "$EXIT_OK"

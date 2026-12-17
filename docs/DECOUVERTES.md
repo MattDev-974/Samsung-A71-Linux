@@ -65,6 +65,7 @@ Règles :
 | D-028 | FDT downstream stock A71 : confirmation mémoire/SD/USB | [V] |
 | D-029 | Noyau propre : DRM_MSM absent, artefacts écran | [V] [N] |
 | D-030 | Noyau config dist : écran + PHY USB en dur | [V] [N] |
+| D-031 | Rootfs 3.22.8 + image SD reproductibles | [V] [N] |
 
 ---
 
@@ -637,6 +638,46 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-031 — Rootfs 3.22.8 + image SD reproductibles
+
+**Confiance : [V]** pour le contenu, **[N]** pour le boot sur la nouvelle SD.
+2026-12-17.
+
+Pipeline complet :
+
+```text
+out/a71-base-3.22.8.tar.gz
+  + modules noyau A71 (581)
+  + minirootfs x86_64 (apk) / aarch64 (modes)
+  → work/rootfs/rootfs-functional (117 paquets, 3.22.8)
+  → work/sdcard/A71ROOT.ext4
+  → work/sdcard/a71-sd.img
+```
+
+Caractéristiques :
+
+- `/init -> /sbin/init`, fstab `LABEL=A71ROOT` ;
+- `/boot/Image-embedded` (noyau 6.18 + initramfs intégré) ;
+- `/boot/a71-headless.dtb` ;
+- gadget RNDIS + ECM + **ACM** et service `a71-console` ;
+- `sudo` retiré (politique de modes : pas de setuid) ;
+- 581 modules, `modules.dep` généré par `kmod depmod` ;
+- image ext4 1 Gio, label `A71ROOT`, `e2fsck` OK ;
+- image disque 1 074 790 400 octets.
+
+Hashes :
+
+```text
+A71ROOT.ext4  d07ec4a056c31b32ae51bd195cd9ff0d34e61eaad418087aa89fd9ddd4a5a641
+a71-sd.img    535699442631cf2179daa3aaa19f23c47a29d2e2e4c2df6c9d092827e1ee9d32
+```
+
+L’ext4 n’est pas **bit-identique** entre deux builds A/B (timestamps,
+checksums de métadonnées), mais le contenu, les liens, modes, UID/GID et le
+manifeste sont identiques ; le build A est publié. Le script
+`build-rootfs-image.sh` doit être lancé avec `A71_H2_KEEP=1` pour conserver
+les images A/B jusqu’à la publication (workaround documenté).
 
 ## D-030 — Noyau config dist : écran + PHY USB en dur
 

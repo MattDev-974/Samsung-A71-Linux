@@ -119,7 +119,7 @@ say "installation des paquets $ARCH dans $R"
 rm -rf "$R"; mkdir -p "$R"
 if [ "${A71_ALLOW_FLOATING:-0}" = "1" ]; then
     say "ATTENTION : A71_ALLOW_FLOATING=1, versions non figees"
-    PKG_ARRAY=(alpine-base openrc openssh chrony tzdata nano htop curl btop sudo
+    PKG_ARRAY=(alpine-base openrc openssh chrony tzdata nano htop curl btop
         ca-certificates dnsmasq musl-locales ncurses-terminfo e2fsprogs
         util-linux e2fsprogs-extra)
 else
