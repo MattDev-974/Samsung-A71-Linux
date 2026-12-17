@@ -219,8 +219,20 @@ désactivés) + noyau propre + initramfs a71 :
 out/linux-boot/boot-linux-headless-test.img  39 100 416 o
 ```
 
-Test `fastboot boot` à faire. Si stable, on garde le headless pour le
-serveur.
+Le noyau headless (config pmaports) n'a ni UDC ni réseau : `QMP_COMBO` et
+`TYPEC_QCOM_PMIC` sont des modules absents du rootfs, et le DTB headless
+était basé sur le DTB U-Boot `safe` sans PHY USB3 (D-030).
+
+Noyau reconstruit avec la config exacte de `dist/boot.img` :
+`DRM_MSM=y`, `REGULATOR_QCOM_REFGEN=y`, `QMP_COMBO=y`, `TYPEC_QCOM_PMIC=y`.
+Images prêtes :
+
+```text
+out/linux-boot/boot-linux-display-test.img    (écran + USB)
+out/linux-boot/boot-linux-headless-dist.img   (headless + USB)
+```
+
+Tests `fastboot boot` à faire.
 
 ## Conclusions
 

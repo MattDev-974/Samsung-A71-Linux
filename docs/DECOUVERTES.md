@@ -64,6 +64,7 @@ Règles :
 | D-027 | `dist/boot.img` contient noyau 6.18 + DTB + initramfs | [V] [N] |
 | D-028 | FDT downstream stock A71 : confirmation mémoire/SD/USB | [V] |
 | D-029 | Noyau propre : DRM_MSM absent, artefacts écran | [V] [N] |
+| D-030 | Noyau config dist : écran + PHY USB en dur | [V] [N] |
 
 ---
 
@@ -636,6 +637,36 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-030 — Noyau config dist : écran + PHY USB en dur
+
+**Confiance : [V]** pour la config, **[N]** pour le boot appareil.
+2026-12-17.
+
+Le noyau reconstruit avec la config exacte de `dist/boot.img`
+(`out/linux-boot/kernel.config.dist`) a :
+
+```text
+CONFIG_DRM_MSM=y
+CONFIG_REGULATOR_QCOM_REFGEN=y
+CONFIG_PHY_QCOM_QMP_COMBO=y
+CONFIG_TYPEC_QCOM_PMIC=y
+CONFIG_USB_DWC3_QCOM=y
+```
+
+contrairement au noyau « propre » (pmaports + a71-extra) qui a
+`DRM_MSM` absent et `QMP_COMBO`/`TYPEC_QCOM_PMIC` en modules, modules absents
+du rootfs. C'est la cause des artefacts écran et de l'absence d'UDC.
+
+Images de test (RAM, sans flash) :
+
+```text
+out/linux-boot/boot-linux-display-test.img   écran activé, USB3 conservé
+out/linux-boot/boot-linux-headless-dist.img écran/GPU/simplefb désactivés, USB3 conservé
+```
+
+Le DTB écran vient de `out/linux-boot/a71.dtb` (uniLoader Linux, USB3 PHY
+okay). Le DTB headless est le même avec GPU/MDSS/simplefb désactivés.
 
 ## D-029 — Noyau propre : DRM_MSM absent, artefacts écran
 

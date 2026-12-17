@@ -41,6 +41,8 @@ au headless.
 | Noyau propre (sans uniLoader) | **construit** (`out/Image`, 6.18.0-rc1-a71+) |
 | Image de test RAM propre | **artefacts écran** (DRM_MSM absent, D-029) |
 | Variante headless | **prête** (`boot-linux-headless-test.img`) |
+| Noyau config dist | **construit** (écran + PHY USB en dur) |
+| Images display/headless-dist | **prêtes**, test appareil à faire |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |
@@ -293,4 +295,6 @@ cat out/uboot/safe/header.txt
   confirme la mémoire (D-028). Noyau propre construit depuis
   `WiiPlayer2/linux-sm7150` @ `5d80fcdb…` (6.18.0-rc1-a71+, vermagic
   compatible) ; le boot propre donne des artefacts écran (DRM_MSM absent,
-  D-029) ; variante headless prête (`boot-linux-headless-test.img`).
+  D-029) ; variante headless prête. Noyau config dist construit
+  (`DRM_MSM=y`, `QMP_COMBO=y`, `TYPEC_QCOM_PMIC=y`), images
+  display/headless-dist prêtes (D-030).
