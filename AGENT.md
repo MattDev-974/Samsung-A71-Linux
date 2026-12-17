@@ -33,8 +33,8 @@ au headless.
 | Validateur d'image avant flash | **ajouté, testé** |
 | Outil de diagnostic fastboot | **ajouté** |
 | Premier contact USB réel | **validé** (`18d1:4ee0`, 2026-12-17) |
-| `oem console` fiable | **patch DWC3 + buffer 64 Kio, à revalider** |
-| Pinctrl carte SD | **patch `sdc2_data` (D-026), à revalider avec carte** |
+| `oem console` fiable | **validé le 2026-12-17** (`OKAY`, plus de flood) |
+| Pinctrl carte SD | **erreur de boot disparue ; carte SD à tester** |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |

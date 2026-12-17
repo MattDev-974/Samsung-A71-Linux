@@ -116,9 +116,16 @@ buffer `CONFIG_CONSOLE_RECORD` et le fait déborder (D-025). Correctifs
 locaux : patch DWC3, buffer 64 Kio, patch pinctrl SM7150 (D-026), image
 `safe` reconstruite (`e88fbb10…`).
 
-Reste à faire : reflasher l'image corrigée, confirmer que `oem console` se
-termine par `OKAY`, puis relever `bdinfo` et `mmc list` (avec une carte SD
-insérée pour tester le contrôleur).
+Après reflash de l'image corrigée (`e88fbb10…`), `console-patched.txt`
+montre :
+
+- plus aucune répétition `was not queued to ep1in-bulk` (D-025 corrigé) ;
+- plus d'erreur `pinctrl_config_one: err=-2` sur `mmc@8804000` (D-026
+  corrigé au boot) ;
+- `fastboot oem console` se termine proprement par `OKAY`.
+
+Reste à capturer : `bdinfo`, `fdt print /memory`, `mmc list`, et un
+`mmc info` avec une carte SD insérée.
 
 ## Conclusions
 

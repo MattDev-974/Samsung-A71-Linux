@@ -596,8 +596,8 @@ répondre `0x7000000`.
 
 ## D-025 — `oem console` : boucle DWC3 et overflow du buffer
 
-**Confiance : [V]** pour le code et les logs, **[N]** pour la validation
-après correctif sur appareil. Observé le 2026-12-17 sur SM-A715F 6 Go.
+**Confiance : [V]** — corrigé et **validé sur appareil le 2026-12-17**.
+Observé sur SM-A715F 6 Go.
 
 Logs réels :
 
@@ -629,12 +629,15 @@ dequeue » (Rasmus Villemoes) et « usb: gadget: fastboot: avoid stale IN
 dequeue » (Sam Day).
 
 Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
-À reflasher pour valider que `oem console` se termine bien par `OKAY`.
+Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
+répétition DWC3. Validé dans
+`out/uboot/device-2026-12-17/console-patched.txt`.
 
 ## D-026 — pinctrl SM7150 : `sdc2_data` absent de la table
 
-**Confiance : [V]** pour le code et le log, **[N]** pour la validation
-appareil. Observé le 2026-12-17.
+**Confiance : [V]** pour le code et la disparition de l'erreur au boot,
+**[N]** pour l'accès carte SD (pas encore testé avec une carte). Observé le
+2026-12-17.
 
 Log réel :
 
