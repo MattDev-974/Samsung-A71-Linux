@@ -248,7 +248,20 @@ out/linux-boot/boot-linux-display-fixed.img   (écran + USB)
 out/linux-boot/boot-linux-headless-fixed.img  (headless + USB)
 ```
 
-Tests à faire.
+Le script `/init` du dépôt (`initramfs/init`) avait la même liste figée
+`mmcblk1`/`mmcblk2` : corrigé pour scanner toutes les partitions MMC, avec
+logs des block devices.
+
+Pour éliminer aussi le ramdisk externe, le noyau a été reconstruit avec
+l'initramfs corrigé **intégré** :
+
+```text
+out/Image-embedded          40 Mo, 6.18.0-rc1-a71+
+out/linux-boot/boot-linux-embedded-display.img
+out/linux-boot/boot-linux-embedded-headless.img
+```
+
+Tests `fastboot boot` à faire.
 
 ## Conclusions
 

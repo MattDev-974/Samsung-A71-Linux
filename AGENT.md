@@ -44,6 +44,8 @@ au headless.
 | Noyau config dist | **construit** (écran + PHY USB en dur) |
 | Images display/headless-dist | **prêtes**, test appareil à faire |
 | Panic rootfs | **initramfs corrigé** : scan de tous les `mmcblk*` |
+| Kernel + initramfs intégré | **construit** (`out/Image-embedded`) |
+| Images embedded display/headless | **prêtes**, test appareil à faire |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |
@@ -134,6 +136,9 @@ shellcheck -x scripts/*.sh install.sh build.sh
 
 # noyau (config A71 connue bonne par défaut)
 ./scripts/build-kernel.sh
+
+# noyau avec initramfs intégré
+A71_INITRAMFS_DIR=build/initramfs-root ./scripts/build-kernel.sh
 
 # build U-Boot + boot.img candidat (safe par défaut)
 CROSS_COMPILE=/chemin/aarch64-buildroot-linux-gnu- ./scripts/build-uboot.sh

@@ -119,6 +119,13 @@ A71_KERNEL_CONFIG=configs/upstream/pmaports-sm7150.config \
     ./scripts/build-kernel.sh
 ```
 
+Pour intégrer un initramfs directement dans l'Image (utile si le passage du
+ramdisk externe par le bootloader est douteux) :
+
+```bash
+A71_INITRAMFS_DIR=build/initramfs-root ./scripts/build-kernel.sh
+```
+
 Dépendances hôte : `git make gzip tar bison flex xxd bc sha256sum`, la
 toolchain Bootlin (`scripts/prepare-toolchain.sh`) et, pour U-Boot,
 `python3`. Aucune source amont n'est copiée dans git.

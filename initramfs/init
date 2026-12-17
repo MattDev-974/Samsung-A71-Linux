@@ -13,17 +13,27 @@ mount -t proc proc /proc 2>/dev/null
 mount -t sysfs sysfs /sys 2>/dev/null
 mount -t devtmpfs devtmpfs /dev 2>/dev/null
 
-# 1) direct ext4 partition on the card -> use it as the root filesystem
-for d in /dev/mmcblk2p2 /dev/mmcblk2p1 /dev/mmcblk2 /dev/mmcblk1p2 /dev/mmcblk1p1 /dev/mmcblk1; do
+# 1) direct ext4 partition on the card -> use it as the root filesystem.
+# Le numero mmcblk depend de l'ordre de probe du noyau : ne pas coder
+# mmcblk1/mmcblk2, scanner toutes les partitions MMC.
+for d in /dev/mmcblk*p* /dev/mmcblk*; do
     [ -b "$d" ] || continue
     if mount -t ext4 "$d" /newroot 2>/dev/null; then
-        echo "a71: direct ext4 root on $d" > /dev/kmsg
-        exec switch_root /newroot /init
+        if [ -e /newroot/etc/alpine-release ] || [ -e /newroot/init ]; then
+            echo "a71: direct ext4 root on $d" > /dev/kmsg
+            exec switch_root /newroot /init
+        fi
+        umount /newroot 2>/dev/null
     fi
 done
 
+echo "a71: aucun rootfs ext4 trouve" > /dev/kmsg
+for d in /dev/mmcblk*; do
+    [ -b "$d" ] && echo "a71: block $d" > /dev/kmsg
+done
+
 # 2) otherwise look for the FAT32 exchange partition and a mode file
-for d in /dev/mmcblk2p1 /dev/mmcblk2 /dev/mmcblk1p1 /dev/mmcblk1; do
+for d in /dev/mmcblk*p* /dev/mmcblk*; do
     [ -b "$d" ] || continue
     mount "$d" /mnt/sd 2>/dev/null || mount -t vfat "$d" /mnt/sd 2>/dev/null || continue
     break

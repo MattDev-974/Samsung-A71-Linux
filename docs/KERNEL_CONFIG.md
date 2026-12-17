@@ -477,6 +477,15 @@ A71_KERNEL_CONFIG=configs/upstream/pmaports-sm7150.config \
     ./scripts/build-kernel.sh
 ```
 
+Pour intégrer l'initramfs au noyau :
+
+```bash
+A71_INITRAMFS_DIR=build/initramfs-root ./scripts/build-kernel.sh
+```
+
+Le noyau produit contient alors `/init` et le rootfs de secours, et le
+bootloader n'a plus besoin de passer un ramdisk externe.
+
 Le tableau de la section 3 reste l'historique de la proposition pmaports
 (`DRM_MSM=m`, `REFGEN` absent) ; elle n'est **pas** adaptée au rootfs sans
 modules ni au chemin U-Boot.
