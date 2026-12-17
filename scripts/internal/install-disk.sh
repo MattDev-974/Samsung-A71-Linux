@@ -23,8 +23,13 @@ set -Eeuo pipefail
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
-export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
-export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+# Outils hote construits par le projet (sfdisk, depmod...). Le crochet
+# A71_INSTALL_NO_HOST_PATH=1 est reserve aux tests hermetiques : il laisse
+# le PATH du test (bouchons) intact.
+if [ "${A71_INSTALL_NO_HOST_PATH:-0}" != 1 ]; then
+    export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
+    export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
+fi
 PROG=${A71_INSTALL_PROG:-$(basename "$0")}
 
 # shellcheck source=scripts/lib/disk-guard.sh
