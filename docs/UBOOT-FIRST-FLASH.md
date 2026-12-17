@@ -77,14 +77,17 @@ sha256sum boot-original.img | tee boot-original.sha256
 
 ### 3.3 Sans root ni recovery
 
-Deux possibilités :
+**Heimdall ne sait pas dumper une partition nommée.** Sa commande `dump`
+lit une puce entière (`--chip-type NAND|RAM`, `--chip-id N`), ne s'adresse
+pas aux partitions et ne gère pas l'UFS de l'A71. Elle est connue pour
+échouer, voire bloquer l'appareil, sur les Samsung récents : ne pas
+l'utiliser.
 
-1. si `heimdall` de votre distribution propose la commande `dump`, sauvegarder
-   la partition `BOOT` (`heimdall dump --help` pour la syntaxe exacte) ;
-2. sinon, utiliser `dist/boot.img` du dépôt **uniquement** si c'est bien
-   l'image actuellement installée. Son hash connu est
-   `04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e`.
-   Ce n'est pas une sauvegarde de l'appareil : c'est un secours connu.
+Sans root ni TWRP, la seule solution est `dist/boot.img` du dépôt
+**uniquement** si c'est bien l'image actuellement installée. Son hash connu
+est
+`04dfd20221f4d27cba545c1034720b672d5afd7c8069126bd200cb53ca63526e`.
+Ce n'est pas une sauvegarde de l'appareil : c'est un secours connu.
 
 Conserver **deux copies** de la sauvegarde (PC + carte SD ou clé USB), avec
 son hash. Sans cette sauvegarde, ne pas flasher.
