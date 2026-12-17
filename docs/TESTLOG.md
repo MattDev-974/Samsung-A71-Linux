@@ -207,7 +207,20 @@ correspond aux modules du rootfs. Image de test RAM sans uniLoader :
 out/linux-boot/boot-linux-clean-test.img  39 100 416 o
 ```
 
-Test `fastboot boot` à faire.
+Test `fastboot boot` du noyau propre : Linux démarre, puis **artefacts et
+figement** de l'écran. Cause probable : `CONFIG_DRM_MSM` et
+`CONFIG_REGULATOR_QCOM_REFGEN` absents du noyau propre (D-029), alors que le
+noyau uniLoader les a en `=y`.
+
+Variante headless préparée : DTB `a71-headless.dtb` (GPU, MDSS et simplefb
+désactivés) + noyau propre + initramfs a71 :
+
+```text
+out/linux-boot/boot-linux-headless-test.img  39 100 416 o
+```
+
+Test `fastboot boot` à faire. Si stable, on garde le headless pour le
+serveur.
 
 ## Conclusions
 

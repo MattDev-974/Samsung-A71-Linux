@@ -1,0 +1,21 @@
+/dts-v1/;
+/plugin/;
+
+/*
+ * Variante headless pour Linux : on ne touche pas a l'ecran casse.
+ * La base est le DTB U-Boot safe (memoire deux banques, USB peripheral,
+ * SD 50 MHz, DSI/Wi-Fi deja disabled). On desactive aussi le GPU et on
+ * retire le simple-framebuffer de /chosen pour eviter fbcon/DRM.
+ */
+
+&{/soc@0/gpu@5000000} {
+	status = "disabled";
+};
+
+&{/soc@0/display-subsystem@ae00000} {
+	status = "disabled";
+};
+
+&{/chosen/framebuffer@9c000000} {
+	status = "disabled";
+};

@@ -39,7 +39,8 @@ au headless.
 | Carte SD | **validée** : SA32G, 28,9 Gio, 50 MHz, 4-bit |
 | Procédure premier flash + rollback | **écrite** (`docs/UBOOT-FIRST-FLASH.md`) |
 | Noyau propre (sans uniLoader) | **construit** (`out/Image`, 6.18.0-rc1-a71+) |
-| Image de test RAM propre | **prête**, test appareil à faire |
+| Image de test RAM propre | **artefacts écran** (DRM_MSM absent, D-029) |
+| Variante headless | **prête** (`boot-linux-headless-test.img`) |
 | Board port A71 complet | **partiel : à valider sur appareil** |
 | Test appareil | **impossible pour l'instant** |
 | CI | verte sur la branche |
@@ -291,4 +292,5 @@ cat out/uboot/safe/header.txt
   uniLoader, puis Alpine). FDT stock `sm7150-mainline/downstream-fdt`
   confirme la mémoire (D-028). Noyau propre construit depuis
   `WiiPlayer2/linux-sm7150` @ `5d80fcdb…` (6.18.0-rc1-a71+, vermagic
-  compatible) ; image `boot-linux-clean-test.img` à tester.
+  compatible) ; le boot propre donne des artefacts écran (DRM_MSM absent,
+  D-029) ; variante headless prête (`boot-linux-headless-test.img`).

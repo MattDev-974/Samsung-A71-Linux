@@ -63,6 +63,7 @@ Règles :
 | D-026 | pinctrl SM7150 : `sdc2_data` absent de la table | [V] [N] |
 | D-027 | `dist/boot.img` contient noyau 6.18 + DTB + initramfs | [V] [N] |
 | D-028 | FDT downstream stock A71 : confirmation mémoire/SD/USB | [V] |
+| D-029 | Noyau propre : DRM_MSM absent, artefacts écran | [V] [N] |
 
 ---
 
@@ -635,6 +636,41 @@ Image `safe` reconstruite avec ce patch et celui de D-026 : `e88fbb10…`.
 Après reflash, `fastboot oem console` se termine bien par `OKAY`, sans
 répétition DWC3. Validé dans
 `out/uboot/device-2026-12-17/console-patched.txt`.
+
+## D-029 — Noyau propre : DRM_MSM absent, artefacts écran
+
+**Confiance : [V]** pour la config, **[N]** pour le boot headless.
+Observé le 2026-12-17.
+
+Le noyau construit depuis `configs/upstream/pmaports-sm7150.config` +
+`configs/a71-extra.config` **n'active pas le display** :
+
+```text
+out/kernel.config                 : # CONFIG_DRM_MSM is not set
+                                    # CONFIG_REGULATOR_QCOM_REFGEN is not set
+out/linux-boot/kernel.config.dist : CONFIG_DRM_MSM=y
+                                    CONFIG_REGULATOR_QCOM_REFGEN=y
+```
+
+Le noyau de `dist/boot.img` (uniLoader) avait `DRM_MSM=y` et
+`REGULATOR_QCOM_REFGEN=y` ; c'est pour ça qu'il pilotait l'écran. Le noyau
+propre ne binde ni MSM/DSI ni le panneau : l'écran reste dans l'état laissé
+par le bootloader, d'où les artefacts, et le fbcon/simplefb peut donner
+l'impression d'un figement.
+
+Pour un serveur headless, on ne veut pas de display. Le DTB
+`uboot/dts/a71-linux-headless.dts` part du DTB U-Boot `safe` (mémoire deux
+banques, USB peripheral, SD 50 MHz) et désactive en plus :
+
+- `gpu@5000000` ;
+- `display-subsystem@ae00000` ;
+- `simple-framebuffer` dans `/chosen`.
+
+Image de test : `out/linux-boot/boot-linux-headless-test.img` (39 Mo).
+Si le boot headless est stable, on garde ce DTB pour le serveur. Si on veut
+l'écran, il faut reconstruire le noyau avec
+`out/linux-boot/kernel.config.dist` (ou activer `DRM_MSM` +
+`REGULATOR_QCOM_REFGEN` + le panneau).
 
 ## D-028 — FDT downstream stock A71 : confirmation mémoire/SD/USB
 
