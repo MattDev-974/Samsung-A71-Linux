@@ -45,6 +45,25 @@ internes sont dans `scripts/internal/` ; les garde-fous disque dans
 - console `/dev/ttyACM0`, `usb0` 172.16.42.1/24, `usb1` 172.16.43.1/24.
 
 Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit ».
+## Régression et correctif du 2026-12-18
+
+Une carte reconstruite proprement ne bootait pas (U-Boot charge, puis rien).
+Quatre causes, corrigées dans `feature/disk-bootloader` :
+
+1. `CONFIG_INITRAMFS_SOURCE` pointait sur le répertoire de publication
+   (`build-a/`, `build-b/`, rapports) au lieu de `build-a/` → initramfs sans
+   `/init`. Contrôlé par `scripts/check-embedded-initramfs.py`.
+2. `apk --no-scripts` supprimait les liens BusyBox et les runlevels OpenRC ;
+   restaurés dans `build-rootfs-functional.sh`, validés par 126 contrôles.
+3. L'init `LABEL/blkid` montait la racine en `ro` et le stage minimal n'avait
+   pas `/etc/mtab` ; remplacé par `initramfs/init` (scan MMC, rw) + mtab.
+4. Le DTB headless désactivait le PHY USB3/DP ; le gadget ne marchait qu'avec
+   le DTB baseline. Le DTB Linux garde maintenant USB2+USB3 (`7b4aa541…`) ;
+   le DTB U-Boot séparé reste USB2-only (D-023).
+
+Image clean clone validée appareil (C7) : `Image c28a0da4…`, DTB
+`7b4aa541…`, ext4 `0a9f25a8…`, SD `a94aba7b…` ; gadget/SSH et `crond`
+démarrés. `main` n'a pas bougé ; T-E (reboot/persistance) reste à faire.
 
 ## Invariants à ne pas casser
 

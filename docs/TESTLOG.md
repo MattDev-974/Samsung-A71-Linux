@@ -539,6 +539,21 @@ Copie prête pour l'appareil : `work/isolation/a71-sd-C7-clean-final.img`
 (même hash `a94aba7b…`). Les hash `Image`/`ext4`/`SD` dépendent de l'hôte
 et du numéro de build (`#N`) ; le DTB est déterministe (`7b4aa541…`).
 
+### 2026-12-18 — C7 (clean clone final) : boot + SSH
+
+```text
+uname        6.18.0-rc1-a71+ #1 SMP PREEMPT Fri Dec 18 11:17:17 UTC 2026
+Image        c28a0da4a8271ed433633eed1d882da561cc94a5a27d9301eaa8156405bb0166
+DTB          7b4aa54123231d7910ed59918dacfe528f12aacf42dd4704bba79da72df487ba
+initramfs    a71: direct ext4 root on /dev/mmcblk2p1
+USB          phy@88e8000 okay, a71-gadget lie a a600000.usb, usb0/usb1
+services     a71-usb/console/net/route/clock + crond + sshd + local started
+```
+
+C7 est la première image **entièrement reconstruite** par `./build.sh` qui
+boote et donne SSH après les correctifs. T-C (boot à froid + USB/console)
+est donc validé sur cette image ; T-E (reboot/persistance) reste à faire.
+
 ### Cartes d'isolation préparées (script `tests/device/make-isolation-images.sh`)
 
 ```text
@@ -589,6 +604,7 @@ démarrées à froid, USB débranché au boot. « boot » = gadget `1d6b:0104`,
 | F | corrigé + initramfs baseline complet | corrigé | baseline `5a90a433` | **boot + SSH** |
 | C5 | corrigé + initramfs minimal (init baseline + mtab) | corrigé | baseline `5a90a433` | **boot + SSH** |
 | C6 | corrigé + initramfs minimal (init baseline + mtab) | corrigé | régénéré `7b4aa541` (USB3 conservé) | **boot + SSH** |
+| C7 | clean clone final `c28a0da4` + initramfs minimal | clean clone `0a9f25a8` | régénéré `7b4aa541` | **boot + SSH** |
 | C | corrigé + nouvel init | corrigé | régénéré `d3d88b` (USB2-only) | rien |
 | D | corrigé + nouvel init | corrigé | baseline `5a90a433` | rien |
 | F2 | corrigé + initramfs baseline complet | corrigé | régénéré `d3d88b` (USB2-only) | rien |
