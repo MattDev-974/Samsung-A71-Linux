@@ -152,6 +152,11 @@ propre DTB depuis la SD.
   ELF `0x0`), donc il n'exige pas une adresse de lien fixe ;
 - USB : un seul PHY QUSB2 dans `phys` (`phy-names="usb2-phy"`), car le PHY
   USB3/DP sm7150 n'a pas de driver U-Boot et ferait échouer DWC3 (D-023) ;
+- patch local `0003-openssl4-host-tools-no-engine.patch` : OpenSSL 4 a
+  supprimé l'API ENGINE. Le patch (rétroportage amont `6841b59`) désactive
+  seulement le support ENGINE de `lib/rsa/rsa-sign.c` pour les **outils
+  hôte** (`mkimage`, `fdt_add_pubkey`) ; le binaire cible `u-boot.bin` est
+  inchangé (vérifié par hash). OpenSSL 3.x garde le comportement ENGINE.
 - patch local `drivers/usb/dwc3/gadget.c` : une requête déjà terminée n'est
   plus journalisée comme erreur de dequeue (D-025), sinon `fastboot oem
   console` boucle et déborde le buffer ; console portée à 64 Kio ;

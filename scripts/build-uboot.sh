@@ -55,6 +55,14 @@ done
 [ -f "$ROOT/artifacts/android.dtb" ] ||
     die "DTB Android absent : artifacts/android.dtb (obligatoire pour sboot)"
 
+OPENSSL_VER=$(openssl version 2>/dev/null | awk '{print $2}')
+OPENSSL_MAJOR=${OPENSSL_VER%%.*}
+if [ -n "$OPENSSL_MAJOR" ] && [ "$OPENSSL_MAJOR" -ge 4 ] 2>/dev/null; then
+    [ -f "$ROOT/uboot/patches/0003-openssl4-host-tools-no-engine.patch" ] ||
+        die "OpenSSL $OPENSSL_VER sans patch 0003 (outils hote U-Boot)"
+    info "OpenSSL $OPENSSL_VER : API ENGINE supprimee, outils hote sans ENGINE (patch 0003)"
+fi
+
 info ">> récupération de U-Boot $UBOOT_COMMIT"
 
 if [ ! -d "$SRC/.git" ]; then
@@ -64,6 +72,9 @@ if [ ! -d "$SRC/.git" ]; then
 fi
 git -C "$SRC" fetch -q --depth 1 origin "$UBOOT_COMMIT"
 git -C "$SRC" checkout -q -f --detach FETCH_HEAD
+# Les patches precedents peuvent laisser des fichiers non suivis (ex.
+# include/u-boot/openssl-engine.h) : les retirer avant de reappliquer.
+git -C "$SRC" clean -fdq
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$UBOOT_COMMIT" ] ||
     die "commit U-Boot inattendu dans $SRC"
 
