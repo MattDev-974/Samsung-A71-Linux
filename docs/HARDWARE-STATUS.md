@@ -8,7 +8,7 @@ Observation passive du 2026-10-23, noyau `6.18.0-rc1-a71+ #35`.
 | RAM 5.4 GiB, sans swap | PRESENT_AND_WORKING | pass |
 | microSD / racine ext4 | PRESENT_AND_WORKING | pass |
 | UFS interne | PRESENT_NOT_TESTED (jamais lu) | pass limité |
-| USB RNDIS/ECM + SSH | PRESENT_AND_WORKING | pass |
+| USB ECM (usb0) + SSH | PRESENT_AND_WORKING | pass |
 | framebuffer / DRM | PRESENT_WITH_ERRORS | degraded |
 | GPU Adreno | firmware installé M7B | validation reboot en attente |
 | tactile | NOT_DETECTED | unknown |

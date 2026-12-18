@@ -8,6 +8,10 @@
 #   ./build.sh --from rootfs   # reprendre a une etape
 #   ./build.sh --to rootfs     # s'arreter apres une etape
 #   ./build.sh --only sd       # une seule etape
+#   ./build.sh kernel          # noyau seulement (deps/fetch/toolchain/kernel)
+#   ./build.sh uboot           # U-Boot seulement (deps/fetch/toolchain/uboot)
+#   ./build.sh image           # chaine complete jusqu'a l'image SD
+#   ./build.sh all             # tout
 #   ./build.sh --dry-run       # afficher les commandes
 #   sudo ./build.sh --install-deps
 #
@@ -34,13 +38,25 @@ usage() {
 $PROG - build complet A71 (noyau, U-Boot, rootfs, image SD)
 
 Usage
+  $PROG [kernel|uboot|image|all|deps|fetch] [options]
   $PROG [options]
+
+Raccourcis
+  kernel            noyau + modules (deps, fetch, toolchain, kernel)
+  uboot             U-Boot sdboot (deps, fetch, toolchain, uboot)
+  image             chaine complete jusqu'a l'image SD
+  all               tout (defaut)
+  deps              verification des dependances hote
+  fetch             sources epinglees + toolchain
 
 Options
   --from STEP       commencer a cette etape
   --to STEP         s'arreter apres cette etape
   --only STEP       executer uniquement cette etape
   --force           reconstruire les sorties existantes
+  --clean           alias de --force
+  --kernel-config FILE  configuration noyau (defaut configs/a71-kernel.config)
+  --uboot-variant NAME  variante U-Boot (defaut sdboot)
   --skip-existing   ne rien faire si la sortie de l'etape existe (defaut)
   --install-deps    installer les dependances hote (root/sudo)
   --local-deps      extraire fdisk/kmod dans build/tools/host (sans root)
@@ -49,6 +65,10 @@ Options
   --epoch N         SOURCE_DATE_EPOCH (defaut 1760369959)
   --dry-run         afficher les commandes sans executer
   -h, --help
+
+Sorties
+  out/BUILDINFO.txt       informations de build + hashes
+  out/a71-build.json      manifeste utilise par setup.sh et flash-uboot.sh
 
 Etapes
   deps fetch toolchain minirootfs apkbootstrap kernel base modules rootfs
@@ -174,6 +194,7 @@ STEPS=(
     initramfs image dtb uboot heimdall finalize ext4 sd
 )
 
+SUBCMD=""
 FROM=""
 ONLY=""
 TO=""
@@ -185,7 +206,18 @@ LOCAL_DEPS=0
 CHECK_DEPS=1
 JOBS=$(nproc 2>/dev/null || echo 4)
 EPOCH=${SOURCE_DATE_EPOCH:-1760369959}
+KERNEL_CONFIG=${A71_KERNEL_CONFIG:-$REPO_ROOT/configs/a71-kernel.config}
+UBOOT_VARIANT=${A71_UBOOT_VARIANT:-sdboot}
 DRY_RUN=0
+
+if [ $# -gt 0 ]; then
+    case "$1" in
+        kernel | uboot | image | all | deps | fetch)
+            SUBCMD=$1
+            shift
+            ;;
+    esac
+fi
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -193,7 +225,9 @@ while [ $# -gt 0 ]; do
         --from) [ $# -ge 2 ] || usage_error "--from attend une etape"; FROM=$2; shift ;;
         --only) [ $# -ge 2 ] || usage_error "--only attend une etape"; ONLY=$2; shift ;;
         --to) [ $# -ge 2 ] || usage_error "--to attend une etape"; TO=$2; shift ;;
-        --force) FORCE=1 ;;
+        --force | --clean) FORCE=1 ;;
+        --kernel-config) [ $# -ge 2 ] || usage_error "--kernel-config attend un fichier"; KERNEL_CONFIG=$2; shift ;;
+        --uboot-variant) [ $# -ge 2 ] || usage_error "--uboot-variant attend un nom"; UBOOT_VARIANT=$2; shift ;;
         --skip-existing) SKIP_EXISTING=1; SKIP_EXPLICIT=1 ;;
         --install-deps) INSTALL_DEPS=1 ;;
         --local-deps) LOCAL_DEPS=1 ;;
@@ -205,6 +239,9 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+if [ -n "$SUBCMD" ] && [ -n "$ONLY$FROM$TO" ]; then
+    usage_error "le raccourci $SUBCMD est exclusif avec --only/--from/--to"
+fi
 if [ -n "$ONLY" ] && [ -n "$TO" ]; then
     usage_error "--only et --to sont exclusifs"
 fi
@@ -233,6 +270,36 @@ if [ -n "$FROM" ] && ! step_index "$FROM" >/dev/null; then
 fi
 if [ -n "$TO" ] && ! step_index "$TO" >/dev/null; then
     usage_error "etape inconnue : $TO"
+fi
+
+RUN_STEPS=()
+if [ -n "$SUBCMD" ]; then
+    case "$SUBCMD" in
+        deps) RUN_STEPS=(deps) ;;
+        fetch) RUN_STEPS=(deps fetch toolchain) ;;
+        kernel) RUN_STEPS=(deps fetch toolchain kernel) ;;
+        uboot) RUN_STEPS=(deps fetch toolchain uboot) ;;
+        image | all) RUN_STEPS=("${STEPS[@]}") ;;
+        *) usage_error "raccourci inconnu : $SUBCMD" ;;
+    esac
+else
+    START=0
+    END=$((${#STEPS[@]} - 1))
+    if [ -n "$ONLY" ]; then
+        START=$(step_index "$ONLY")
+        END=$START
+    elif [ -n "$FROM" ]; then
+        START=$(step_index "$FROM")
+    fi
+    if [ -n "$TO" ]; then
+        END=$(step_index "$TO")
+    fi
+    if [ "$START" -gt "$END" ]; then
+        usage_error "--from ($START) est apres --to ($END)"
+    fi
+    for i in $(seq "$START" "$END"); do
+        RUN_STEPS+=("${STEPS[$i]}")
+    done
 fi
 
 TC_NAME=aarch64--glibc--stable-2024.05-1
@@ -401,6 +468,74 @@ write_buildinfo() {
     say "BUILDINFO : $out"
 }
 
+write_build_manifest() {
+    [ "$DRY_RUN" = 1 ] && return 0
+    python3 - "$REPO_ROOT" "$EPOCH" "$SUBCMD" <<'PY'
+import hashlib
+import json
+import os
+import subprocess
+import sys
+
+repo = sys.argv[1]
+epoch = int(sys.argv[2])
+subcmd = sys.argv[3] or "all"
+
+def git_commit(path):
+    try:
+        out = subprocess.check_output(
+            ["git", "-C", os.path.join(repo, path), "rev-parse", "HEAD"],
+            stderr=subprocess.DEVNULL, text=True,
+        )
+        return out.strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+def artifact(rel, key):
+    path = os.path.join(repo, rel)
+    if not os.path.isfile(path):
+        return None
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for block in iter(lambda: fh.read(1024 * 1024), b""):
+            h.update(block)
+    return key, {
+        "path": rel,
+        "sha256": h.hexdigest(),
+        "size": os.path.getsize(path),
+    }
+
+items = {}
+for rel, key in (
+    ("out/Image-embedded", "image_embedded"),
+    ("out/a71-headless.dtb", "dtb"),
+    ("out/uboot/sdboot/boot-uboot-sdboot.img", "uboot_sdboot"),
+    ("work/sdcard/A71ROOT.ext4", "rootfs_ext4"),
+    ("work/sdcard/a71-sd.img", "sd_image"),
+):
+    got = artifact(rel, key)
+    if got:
+        items[got[0]] = got[1]
+
+data = {
+    "format": 1,
+    "subcommand": subcmd,
+    "epoch": epoch,
+    "git_head": git_commit("."),
+    "kernel_commit": git_commit("src/kernel"),
+    "uboot_commit": git_commit("build/uboot-src"),
+    "artifacts": items,
+}
+out = os.path.join(repo, "out", "a71-build.json")
+os.makedirs(os.path.dirname(out), exist_ok=True)
+with open(out, "w", encoding="utf-8") as fh:
+    json.dump(data, fh, indent=2, sort_keys=True)
+    fh.write("\n")
+print("a71-build.json : %s" % out)
+PY
+    say "manifeste : $REPO_ROOT/out/a71-build.json"
+}
+
 # OpenSSL 4 a supprime l'API ENGINE ; le patch 0003 desactive son usage dans
 # les outils hote U-Boot (jamais dans u-boot.bin). Controle explicite a l'etape 1.
 check_openssl_version() {
@@ -490,7 +625,7 @@ step_kernel() {
     [ "$FORCE" = 1 ] && extra+=(--force)
     run "$REPO_ROOT/scripts/kernel-build.sh" \
         --kernel-source "$REPO_ROOT/src/kernel" \
-        --config "$REPO_ROOT/configs/a71-kernel.config" \
+        --config "$KERNEL_CONFIG" \
         --toolchain-root "$(cd "$TC_BASE" && pwd -P)" \
         --output "$KERNEL_BUILD" \
         --jobs "$JOBS" "${extra[@]}"
@@ -581,7 +716,7 @@ step_dtb() {
 }
 
 step_uboot() {
-    run_env "A71_UBOOT_VARIANT=sdboot CROSS_COMPILE=$CROSS_COMPILE" \
+    run_env "A71_UBOOT_VARIANT=$UBOOT_VARIANT CROSS_COMPILE=$CROSS_COMPILE" \
         "$REPO_ROOT/scripts/build-uboot.sh"
 }
 
@@ -644,23 +779,8 @@ step_output() {
     esac
 }
 
-START=0
-END=$((${#STEPS[@]} - 1))
-if [ -n "$ONLY" ]; then
-    START=$(step_index "$ONLY")
-    END=$START
-elif [ -n "$FROM" ]; then
-    START=$(step_index "$FROM")
-fi
-if [ -n "$TO" ]; then
-    END=$(step_index "$TO")
-fi
-if [ "$START" -gt "$END" ]; then
-    usage_error "--from ($START) est apres --to ($END)"
-fi
-
-for i in $(seq "$START" "$END"); do
-    step=${STEPS[$i]}
+for step in "${RUN_STEPS[@]}"; do
+    i=$(step_index "$step")
     out=$(step_output "$step")
     if [ "$SKIP_EXISTING" = 1 ] && [ "$FORCE" != 1 ] && [ -n "$out" ] && exists "$out"; then
         if marker_matches "$step"; then
@@ -691,6 +811,7 @@ for i in $(seq "$START" "$END"); do
 done
 
 write_buildinfo
+write_build_manifest
 say "build termine"
 say "image SD : $REPO_ROOT/work/sdcard/a71-sd.img"
 say "U-Boot   : $REPO_ROOT/out/uboot/sdboot/boot-uboot-sdboot.img"

@@ -69,7 +69,7 @@ f 0755 0 0 /etc/init.d/a71-net service OpenRC IPv4/DHCP projet
 f 0755 0 0 /etc/init.d/a71-route service OpenRC route par defaut
 f 0755 0 0 /etc/init.d/a71-clock service OpenRC horloge/NTP
 f 0755 0 0 /etc/init.d/a71-console service OpenRC getty/login USB ACM ttyGS0
-f 0755 0 0 /usr/local/sbin/usb-gadget.sh script gadget ConfigFS RNDIS+ECM+ACM
+f 0755 0 0 /usr/local/sbin/usb-gadget.sh script gadget ConfigFS ECM+ACM optionnel
 f 0755 0 0 /sbin/a71-system selecteur de mode / fallback RAM
 f 0755 0 0 /etc/local.d/10-a71-rescue.start filet de securite sshd
 d 0700 0 0 /root/.ssh repertoire SSH root, aucune cle preinstallee

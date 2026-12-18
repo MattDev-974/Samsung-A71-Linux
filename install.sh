@@ -4,9 +4,11 @@
 # install.sh - point d'entree unique pour installer le Galaxy A71.
 #
 #   ./install.sh                     menu
-#   ./install.sh sd /dev/sdX         installer sur la carte SD
-#   ./install.sh flash               flasher U-Boot sdboot
-#   ./install.sh all                 construire puis installer
+#   ./install.sh build               compiler (build.sh)
+#   ./install.sh setup               assistant setup Alpine (setup.sh)
+#   ./install.sh flash               flasher U-Boot (flash-uboot.sh)
+#   ./install.sh all                 compiler puis installer
+#   ./install.sh sd /dev/sdX         ancien chemin non interactif
 #
 # Les options du mode sd sont celles de scripts/internal/install-disk.sh :
 #   --hostname, --timezone, --ssh-key, --root-password, --root-password-file,
@@ -30,9 +32,11 @@ $PROG - installateur Galaxy A71 (U-Boot/sdboot)
 
 Usage
   $PROG                         menu interactif
-  $PROG sd DEV [options]        installer sur une carte SD
-  $PROG flash [options]         flasher U-Boot sdboot sur BOOT
-  $PROG all [options build]     construire puis installer
+  $PROG build [options]         compiler avec build.sh
+  $PROG setup [options]         assistant setup Alpine (setup.sh)
+  $PROG flash [options]         flasher U-Boot sdboot (flash-uboot.sh)
+  $PROG all [options build]     compiler puis assistant setup
+  $PROG sd DEV [options]        ancien chemin non interactif
 
 Mode sd
   --device DEV          carte SD (ou positionnel : $PROG sd /dev/sdX)
@@ -50,6 +54,11 @@ Mode sd
   --verify-only         verifications seules
   --dry-run             afficher sans ecrire
   --yes                 ne pas redemander le peripherique
+
+Options supplementaires (setup.sh interactif)
+  --keymap, --dns, --ntp, --user, --user-groups, --ssh-server,
+  --ssh-port, --ssh-root-login, --serial-console, --usb-net,
+  --usb-internet, --usb0-addr
 
 Mode flash
   --image FILE          image U-Boot (defaut out/uboot/sdboot/...)
@@ -69,19 +78,19 @@ usage_error() {
 
 menu() {
     printf '\nA71 - installateur U-Boot/sdboot\n' >&2
-    printf '  1) construire l image SD (./build.sh)\n' >&2
-    printf '  2) installer sur la carte SD\n' >&2
-    printf '  3) flasher U-Boot sdboot\n' >&2
-    printf '  4) construire puis installer\n' >&2
+    printf '  1) compiler le noyau, U-Boot et/ou l image (./build.sh)\n' >&2
+    printf '  2) installer/configurer une carte (./setup.sh)\n' >&2
+    printf '  3) flasher U-Boot sdboot (./flash-uboot.sh)\n' >&2
+    printf '  4) compiler puis installer\n' >&2
     printf '  5) quitter\n' >&2
     printf 'Choix : ' >&2
     local c
     IFS= read -r c || c=5
     case "$c" in
         1) exec "$ROOT/build.sh" ;;
-        2) exec "$ROOT/install.sh" sd ;;
-        3) exec "$ROOT/install.sh" flash ;;
-        4) exec "$ROOT/install.sh" all ;;
+        2) exec "$ROOT/setup.sh" ;;
+        3) exec "$ROOT/flash-uboot.sh" ;;
+        4) "$ROOT/build.sh" && exec "$ROOT/setup.sh" ;;
         5 | q | Q) exit 0 ;;
         *) die "choix invalide : $c" ;;
     esac
@@ -104,15 +113,22 @@ case "$CMD" in
         fi
         exec "$ROOT/scripts/internal/install-disk.sh" "$@"
         ;;
+    build)
+        shift
+        exec "$ROOT/build.sh" "$@"
+        ;;
+    setup)
+        shift
+        exec "$ROOT/setup.sh" "$@"
+        ;;
     flash)
         shift
-        export A71_INSTALL_PROG=install.sh
-        exec "$ROOT/scripts/internal/flash-uboot.sh" "$@"
+        exec "$ROOT/flash-uboot.sh" "$@"
         ;;
     all)
         shift
         "$ROOT/build.sh" "$@"
-        exec "$ROOT/install.sh" sd
+        exec "$ROOT/setup.sh"
         ;;
     -*)
         usage_error "option inconnue : $CMD"

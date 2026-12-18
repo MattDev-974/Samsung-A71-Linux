@@ -659,9 +659,8 @@ def check_m1(root, report):
 
     def has_ip(text, ip):
         return re.search(r"(?<![0-9.])%s(?![0-9.])" % re.escape(ip), text) is not None
-    # Reseau valide le 2026-12-17 : usb0 172.16.42.1, usb1 172.16.43.1.
-    # L'ancien plan ECM 10.71.0.1/172.16.42.127 n'est plus celui du rootfs.
-    report.check(all(has_ip(net, ip) for ip in ("172.16.42.1", "172.16.43.1")) and
+    # Reseau simplifie 2026-12-18 : un seul usb0 ECM 172.16.42.1/24.
+    report.check(has_ip(net, "172.16.42.1") and "usb1" not in net and
                  "dhcp-range" in net and "dhcp-option" in net,
                  "a71_net_ipv4")
     report.check("port=0" in net and "dnsmasq" in net, "a71_net_dhcp_local_only")
@@ -672,7 +671,9 @@ def check_m1(root, report):
     report.check("set -eu" in gadget and "start)" in gadget and "stop)" in gadget and
                  "usage:" in gadget, "a71_gadget_start_stop_status")
     report.check("0x1d6b" in gadget and "0x0104" in gadget, "a71_gadget_vid_pid")
-    report.check("rndis" in gadget and "ecm" in gadget, "a71_gadget_rndis_ecm")
+    report.check("ecm" in gadget and "rndis" not in gadget, "a71_gadget_ecm_only")
+    report.check("a71-gadget.conf" in gadget and "USB_SERIAL" in gadget,
+                 "a71_gadget_serial_config")
     # Le nom d'UDC n'est pas code en dur : le script scanne /sys/class/udc.
     report.check("/sys/class/udc" in gadget and "a600000.usb" not in gadget,
                  "a71_gadget_udc_policy")

@@ -20,9 +20,9 @@ sboot → BOOT (uniLoader + Image + DTB + initramfs)
 
 | Service | Runlevel | Rôle |
 |---|---|---|
-| `a71-usb` | boot | gadget RNDIS + ECM |
-| `a71-net` | default | adresses 172.16.42.1/43.1, dnsmasq, DHCP |
-| `a71-route` | default | route par défaut vers le PC (auto-réparante) |
+| `a71-usb` | boot | gadget ECM + ACM optionnel |
+| `a71-net` | default | adresse usb0 172.16.42.1/24, dnsmasq, DHCP |
+| `a71-route` | default | route par défaut via usb0 (optionnelle) |
 | `sshd` | default | serveur SSH |
 | `chronyd` | default | heure (certificats TLS) |
 | `crond`, `local`, `syslog`, `bootmisc`, `hostname`… | | standard Alpine |

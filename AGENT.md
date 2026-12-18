@@ -25,12 +25,16 @@ uniLoader est archivé. La promotion en `main` est décrite dans
 
 ```bash
 ./build.sh --install-deps        # dependances hote (root/sudo)
-./build.sh                       # tout : noyau, U-Boot, Heimdall, rootfs, SD
+./build.sh all                   # noyau, U-Boot, Heimdall, rootfs, SD
+./build.sh kernel                # noyau + modules seulement
+./build.sh uboot                 # U-Boot sdboot seulement
 ./build.sh --only sd --force     # une etape
-./install.sh                     # menu
-./install.sh sd /dev/sdX         # ecrire/configurer la carte
-./install.sh flash --boot-backup FILE
+./setup.sh                       # assistant setup Alpine + specifics A71
+./flash-uboot.sh --boot-backup FILE
+./install.sh                     # menu vers les trois scripts
 ```
+
+Détail : [`docs/SCRIPTS.md`](docs/SCRIPTS.md).
 
 Tout est construit et testé sans flasher ni monter de disque réel. Les scripts
 internes sont dans `scripts/internal/` ; les garde-fous disque dans
@@ -42,7 +46,7 @@ internes sont dans `scripts/internal/` ; les garde-fous disque dans
 - lecture SD (SA32G, 28,9 Gio, 50 MHz, 4-bit) ;
 - boot à froid de `/boot/Image-embedded` + `/boot/a71-headless.dtb` ;
 - Alpine 3.22.8, 581 modules, `modules.dep` ;
-- console `/dev/ttyACM0`, `usb0` 172.16.42.1/24, `usb1` 172.16.43.1/24.
+- console `/dev/ttyACM0` (optionnelle), `usb0` 172.16.42.1/24 (ECM).
 
 Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit ».
 ## Régression et correctif du 2026-12-18
@@ -111,6 +115,10 @@ ShellCheck, `bash -n` et `py_compile` sont dans `ci/github-actions.yml`.
   journal du 2026-12-17) : le test T-C doit être refait.
 - Le rollback Android (T-H) et le flash avec Heimdall compilé (T-K) restent à
   valider sur appareil.
+- **Un seul réseau USB** : `usb0` ECM ; plus de `usb1` ni de RNDIS. La console
+  ACM est activable/désactivable à l'installation.
+- Les anciens scripts non référencés sont dans `trash/` (voir
+  `trash/README.md`) ; ils seront supprimés plus tard.
 - **WiFi/BT/modem interne non supportés en v0.2.0** : `ath10k_snoc` est compilé
   mais le nœud DT reste `disabled`. Aucun firmware Samsung/Qualcomm n'est
   versionné ni livré. L'expérience W1 (2026-12-18) a montré que le pilote se lie
@@ -121,9 +129,10 @@ ShellCheck, `bash -n` et `py_compile` sont dans `ci/github-actions.yml`.
 
 ## Prochaines actions
 
-1. Faire relire la PR #6 par Matt, puis la passer de *draft* à *ready*.
-2. Exécuter les tests T-A à T-K de [`A-TESTER.md`](docs/A-TESTER.md).
-3. Mettre à jour `TESTLOG.md` avec les résultats réels, puis fusionner en
+1. Tester `./setup.sh` sur une carte réelle (ECM, série oui/non, SSH).
+2. Faire relire la PR #6 par Matt, puis la passer de *draft* à *ready*.
+3. Exécuter les tests T-A à T-K de [`A-TESTER.md`](docs/A-TESTER.md).
+4. Mettre à jour `TESTLOG.md` avec les résultats réels, puis fusionner en
    `main` (fast-forward, tag `v0.2.0`).
 
 ## Règles

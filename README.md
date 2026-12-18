@@ -1,7 +1,7 @@
 # Linux sur Samsung Galaxy A71 (SM-A715F)
 
 Alpine Linux + OpenRC sur carte microSD, noyau mainline 6.18
-(`WiiPlayer2/linux-sm7150`, commit `5d80fcdb…`), réseau USB (ECM/RNDIS), SSH et
+(`WiiPlayer2/linux-sm7150`, commit `5d80fcdb…`), réseau USB ECM (usb0), SSH et
 horloge NTP. **Aucun firmware ni blob Samsung n'est distribué** : le firmware
 local reste fourni par l'utilisateur.
 
@@ -16,7 +16,7 @@ local reste fourni par l'utilisateur.
 |---|---|---|
 | CPU SM7150, RAM 5,4 Gio | fonctionnel | `docs/HARDWARE-STATUS.md` (M6) |
 | Racine ext4 sur microSD | fonctionnel | `docs/HARDWARE-STATUS.md` (M6) |
-| USB ECM/RNDIS + DHCP | fonctionnel | `docs/USB-SSH.md`, M6 |
+| USB ECM (usb0) + DHCP | fonctionnel | `docs/USB-SSH.md`, M6 |
 | SSH par clé | fonctionnel | `docs/USB-SSH.md` |
 | Horloge NTP (pas de RTC utilisable) | fonctionnel | `docs/CLOCK-AND-RTC.md` |
 | Thermiques | fonctionnel | M6 |
@@ -86,7 +86,14 @@ python3 openssl e2fsprogs fdisk kmod`, plus Heimdall pour le flash
 Tout reconstruire depuis les sources épinglées de `manifest.yaml` :
 
 ```bash
-./build.sh
+./build.sh all
+```
+
+Compiler seulement le noyau ou U-Boot :
+
+```bash
+./build.sh kernel
+./build.sh uboot
 ```
 
 Reprendre à une étape, ou forcer une reconstruction :
@@ -95,6 +102,9 @@ Reprendre à une étape, ou forcer une reconstruction :
 ./build.sh --from rootfs
 ./build.sh --only sd --force
 ```
+
+`./build.sh` écrit `out/a71-build.json` (chemins + hashes) utilisé par
+`setup.sh` et `flash-uboot.sh`. Voir [`docs/SCRIPTS.md`](docs/SCRIPTS.md).
 
 Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
 rootfs initramfs image dtb uboot heimdall finalize ext4 sd`.
@@ -125,19 +135,23 @@ jamais utiliser un disque système.
 
 ### 5. Installer sur la carte
 
-D'abord à blanc :
+L'assistant interactif reprend le flux `setup-alpine` (keymap, hostname,
+réseau USB, DNS, mot de passe root, timezone, utilisateur, SSH, NTP) et ajoute
+seulement la console série ACM et l'écriture de l'image :
+
+```bash
+sudo ./setup.sh
+./setup.sh --plan        # aucune écriture
+```
+
+Le réseau est un seul `usb0` ECM (`172.16.42.1/24`), avec DHCP et partage
+Internet optionnels. La console ACM est un simple oui/non.
+
+Le chemin non interactif reste disponible :
 
 ```bash
 ./install.sh sd --device /dev/sdX --dry-run
-```
-
-Puis pour de vrai :
-
-```bash
-sudo ./install.sh sd --device /dev/sdX \
-    --hostname a71 --timezone Indian/Reunion \
-    --ssh-key ~/.ssh/id_ed25519.pub \
-    --root-password
+sudo ./install.sh sd --device /dev/sdX --root-password
 ```
 
 L'installateur :
@@ -146,18 +160,9 @@ L'installateur :
 2. refuse un disque non amovible, monté, swap ou système ;
 3. écrit `a71-sd.img` (la carte est **entièrement effacée**) ;
 4. étend `A71ROOT` à toute la capacité de la carte ;
-5. applique le nom d'hôte, le fuseau, la clé publique et le mot de passe root ;
-6. peut flasher U-Boot sdboot avec `--flash-sdboot`.
+5. applique la configuration Alpine et les options A71.
 
-Options utiles : `--no-expand`, `--verify-only`, `--root-password`,
-`--root-password-file FILE`, `--password-auth`, `--flash-sdboot`,
-`--boot-backup FILE`, `--uboot-image FILE`, `--yes`.
-
-Alternative interactive :
-
-```bash
-sudo ./install.sh
-```
+Voir [`docs/SCRIPTS.md`](docs/SCRIPTS.md) et [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ### 6. Flasher U-Boot sdboot
 
@@ -169,7 +174,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./install.sh flash --boot-backup ~/boot-backup.img
+sudo ./flash-uboot.sh --boot-backup ~/boot-backup.img
 ```
 
 Le script attend le Download mode et écrit uniquement `BOOT` avec
@@ -188,9 +193,9 @@ retombe en fastboot.
 
 Rebrancher l'USB au PC. Le téléphone expose :
 
-- `/dev/ttyACM0` : console `login` root sur `ttyGS0` (mot de passe obligatoire) ;
-- `usb0` : `172.16.42.1/24` (RNDIS) ;
-- `usb1` : `172.16.43.1/24` (ECM).
+- `/dev/ttyACM0` : console `login` root sur `ttyGS0` (optionnelle, mot de passe
+  obligatoire) ;
+- `usb0` : `172.16.42.1/24` (CDC-ECM, DHCP).
 
 ### 8. Se connecter
 

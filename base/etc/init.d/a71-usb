@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
-description="Galaxy A71 USB gadget network (RNDIS + ECM) and DHCP server"
+description="Galaxy A71 USB gadget (ECM network, optional ACM console)"
 
 depend() {
     need localmount
@@ -8,8 +8,21 @@ depend() {
     before sshd
 }
 
+CONFIG=/etc/a71-gadget.conf
+USB_ECM=1
+USB_SERIAL=1
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
+
 start() {
-    ebegin "Starting USB gadget network"
+    if [ "$USB_ECM" != 1 ] && [ "$USB_SERIAL" != 1 ]; then
+        ebegin "USB gadget disabled"
+        eend 0
+        return 0
+    fi
+    ebegin "Starting USB gadget"
     /usr/local/sbin/usb-gadget.sh start >/dev/null 2>&1
     eend $?
 }

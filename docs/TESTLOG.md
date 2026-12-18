@@ -693,3 +693,39 @@ a71-sd.img       04831dd11a6c7e9066c42b4238ad0cc4ba1e4adacd0c4ac15fd0838bd7cfe5d
 
 `validate-rootfs` : 128 contrôles, 0 non-conformité. Les hashes ext4/SD
 restent variables (D-031).
+
+### 2026-12-18 — scripts build/setup/flash et réseau ECM unique
+
+Réorganisation du chemin actif :
+
+```text
+build.sh         compilation (kernel / uboot / image / all) + out/a71-build.json
+setup.sh         assistant setup-alpine + reseau USB ECM + console ACM + ecriture SD
+flash-uboot.sh   flash U-Boot sdboot
+install.sh       menu vers les trois scripts
+```
+
+Le réseau USB est simplifié à **un seul `usb0` ECM** (`172.16.42.1/24`) ;
+RNDIS et `usb1` sont retirés. La console ACM est optionnelle
+(`/etc/a71-gadget.conf`, `USB_SERIAL`).
+
+Rebuild local après changement du rootfs :
+
+```text
+Image-embedded   17a4f7d8df10e6e9873656edf1f2d544e69da008c93ae30387029413f3a85e2a
+a71-headless.dtb 7b4aa54123231d7910ed59918dacfe528f12aacf42dd4704bba79da72df487ba
+A71ROOT.ext4     71b418038952a84df761fe4df8e79e2083f1459a4883792492f07213bf5458bf
+a71-sd.img       d5644db9488933da9fec735fdb568f3b2ac7f5d76405eae5a541196e01078a8f
+```
+
+Contrôles :
+
+```text
+validate-rootfs : 129 controles, 0 non-conformite
+tests/hardening : 28/28
+tests/uboot     : 15/15
+check-no-blobs  : OK (seul artifacts/android.dtb)
+build.sh kernel/uboot --dry-run : OK
+```
+
+Aucun test appareil de la nouvelle image ECM/serial n'a encore été fait.

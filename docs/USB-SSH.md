@@ -16,16 +16,15 @@ sont marquées `UNKNOWN`.
 | Fabricant | `Nura` | `usb-gadget.sh:32` |
 | Produit | `Galaxy A71` | `usb-gadget.sh:33` |
 | Numéro de série gadget | `a71-0001` | `usb-gadget.sh:34` |
-| Fonctions | RNDIS + CDC-ECM | `usb-gadget.sh:40-47` |
-| MAC RNDIS | `02:1a:71:00:00:01` | `usb-gadget.sh:41` |
-| MAC ECM device | `02:1a:71:00:00:02` | `usb-gadget.sh:43` |
-| MAC ECM host | `02:1a:71:00:00:03` | `usb-gadget.sh:44` |
+| Fonctions | CDC-ECM (`usb0`) + ACM optionnel | `usb-gadget.sh`, `a71-gadget.conf` |
+| MAC ECM device | `02:1a:71:00:00:01` | `usb-gadget.sh` |
+| MAC ECM host | `02:1a:71:00:00:02` | `usb-gadget.sh` |
 | UDC | découvert dans `/sys/class/udc`, attente 30 s | `usb-gadget.sh:50-70` |
 
 Dépendances noyau : `CONFIG_USB_DWC3`, `CONFIG_USB_CONFIGFS`,
-`CONFIG_USB_CONFIGFS_RNDIS` et `CONFIG_USB_CONFIGFS_ECM`
-(`repo/artifacts/kernel.config` ; `repo/docs/KERNEL_CONFIG.md:36`). Le module
-`libcomposite` est chargé par le script (`usb-gadget.sh:13`).
+`CONFIG_USB_CONFIGFS_ECM` et `CONFIG_USB_CONFIGFS_ACM` (console optionnelle).
+RNDIS n'est plus utilisé : ECM est le mode le mieux supporté par Linux. Le
+module `libcomposite` est chargé par le script.
 
 Le contrôleur attendu est `dwc3` ; `repo/docs/AUDIT.md:134` note l'UDC
 `a600000.usb`, mais le script ne code pas ce nom en dur. Le nom réel de l'UDC
@@ -35,22 +34,19 @@ reste `UNKNOWN` tant qu'il n'est pas observé sur l'appareil.
 
 | Côté | Interface | Adresse | Preuve |
 |---|---|---|---|
-| Téléphone RNDIS | `usb0` | `172.16.42.1/24` | `base/sbin/a71-system:43-50` ; `base/etc/init.d/a71-net:18-25` |
-| Téléphone ECM | `usb1` | `172.16.43.1/24` | idem |
-| Hôte RNDIS | nom dépendant du pilote | DHCP `172.16.42.100`–`172.16.42.150` | `base/sbin/a71-system:52-56` |
-| Hôte ECM | nom dépendant du pilote | DHCP `172.16.43.100`–`172.16.43.150` | idem |
+| Téléphone ECM | `usb0` | `172.16.42.1/24` | `base/etc/init.d/a71-net`, `a71-net.conf` |
+| Hôte ECM | nom dépendant du pilote | DHCP `172.16.42.100`–`172.16.42.150` | `a71-net` |
 
 - masque : `255.255.255.0` (`base/sbin/a71-system:53`) ;
 - mode : **DHCP côté hôte**, serveur `dnsmasq` côté téléphone ;
 - passerelle annoncée par DHCP : l'adresse du téléphone (`.1`) ;
 - DNS annoncés : `1.1.1.1`, `9.9.9.9` (`base/sbin/a71-system:55`) ;
 - route par défaut du téléphone : vers le bail DHCP de l'hôte, interface
-  `usb0` prioritaire puis `usb1` (`base/sbin/a71-system:157-174`).
+  `usb0` uniquement (`a71-route`).
 
 L'adresse IP exacte de l'hôte **n'est pas fixe** : c'est un bail DHCP dans les
-plages ci-dessus. Elle ne doit jamais être supposée. Le nom de l'interface
-côté Arch Linux dépend du pilote RNDIS/ECM (`usb0`, `enp0s20u1`, etc.) ; il
-faut le lire avec `ip -brief link`.
+plages ci-dessus. Elle ne doit jamais être supposée. Le nom de l'interface côté Linux dépend du pilote ECM (`usb0`, `enp0s20u1`,
+etc.) ; il faut le lire avec `ip -brief link`.
 
 `repo/scripts/host-nat.sh:5-9,22-23` documente le partage Internet côté hôte :
 le PC prend un bail `172.16.42.100-150` et fait du NAT vers son interface

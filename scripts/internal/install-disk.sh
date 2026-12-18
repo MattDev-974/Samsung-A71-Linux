@@ -64,6 +64,22 @@ Options
   --root-password            demander un mot de passe root (obligatoire)
   --root-password-file FILE  mot de passe root depuis un fichier (1re ligne)
   --password-auth            autoriser SSH par mot de passe (deconseille)
+  --keymap LAYOUT            keymap console (si bkeymaps present)
+  --dns "NS..."              serveurs DNS separes par des espaces
+  --ntp yes|no               active/desactive chronyd (defaut oui)
+  --user NAME                cree/met a jour un utilisateur
+  --user-password-file FILE  mot de passe utilisateur (1re ligne)
+  --user-groups LIST         groupes supplementaires (defaut wheel)
+  --no-user                  aucun utilisateur
+  --ssh-server openssh|none  serveur SSH (defaut openssh)
+  --ssh-port N               port SSH (defaut 22)
+  --ssh-root-login key|no|yes  root SSH (defaut key)
+  --serial-console yes|no    console ACM sur ttyGS0 (defaut oui)
+  --serial-baud N            debit serie (defaut 115200)
+  --usb-net yes|no           reseau USB ECM usb0 (defaut oui)
+  --usb-internet yes|no      route Internet via le PC (defaut oui)
+  --usb0-addr CIDR           adresse usb0 (defaut 172.16.42.1/24)
+  --force-no-access          autorise l'absence de serie et de SSH
   --no-expand                ne pas etendre A71ROOT a toute la carte
   --flash-sdboot             flasher U-Boot sdboot apres installation
   --uboot-image FILE         image U-Boot a flasher
@@ -134,6 +150,21 @@ SSH_KEY=${A71_SSH_KEY:-}
 ROOT_PASSWORD=0
 ROOT_PASSWORD_FILE=""
 PASSWORD_AUTH=0
+KEYMAP=""
+DNS_SERVERS=""
+NTP=1
+USER_NAME=""
+USER_PASSWORD_FILE=""
+USER_GROUPS=wheel
+SSH_SERVER=openssh
+SSH_PORT=22
+SSH_ROOT_LOGIN=prohibit-password
+SERIAL_CONSOLE=1
+SERIAL_BAUD=115200
+USB_NET=1
+USB_INTERNET=1
+USB0_ADDR=172.16.42.1/24
+FORCE_NO_ACCESS=0
 EXPAND=1
 FLASH_SDBOOT=0
 UBOOT_IMAGE=""
@@ -155,6 +186,22 @@ while [ $# -gt 0 ]; do
         --root-password) mark_opt root-password; ROOT_PASSWORD=1 ;;
         --root-password-file) mark_opt root-password-file; [ $# -ge 2 ] || usage_error "--root-password-file attend un fichier"; ROOT_PASSWORD_FILE=$2; shift ;;
         --password-auth) mark_opt password-auth; PASSWORD_AUTH=1 ;;
+        --keymap) mark_opt keymap; [ $# -ge 2 ] || usage_error "--keymap attend un nom"; KEYMAP=$2; shift ;;
+        --dns) mark_opt dns; [ $# -ge 2 ] || usage_error "--dns attend des adresses"; DNS_SERVERS=$2; shift ;;
+        --ntp) mark_opt ntp; [ $# -ge 2 ] || usage_error "--ntp attend yes|no"; case "$2" in yes) NTP=1 ;; no) NTP=0 ;; *) usage_error "--ntp attend yes|no" ;; esac; shift ;;
+        --user) mark_opt user; [ $# -ge 2 ] || usage_error "--user attend un nom"; USER_NAME=$2; shift ;;
+        --user-password-file) mark_opt user-password-file; [ $# -ge 2 ] || usage_error "--user-password-file attend un fichier"; USER_PASSWORD_FILE=$2; shift ;;
+        --user-groups) mark_opt user-groups; [ $# -ge 2 ] || usage_error "--user-groups attend une liste"; USER_GROUPS=$2; shift ;;
+        --no-user) mark_opt no-user; USER_NAME="" ;;
+        --ssh-server) mark_opt ssh-server; [ $# -ge 2 ] || usage_error "--ssh-server attend openssh|none"; case "$2" in openssh | none) SSH_SERVER=$2 ;; *) usage_error "--ssh-server attend openssh|none" ;; esac; shift ;;
+        --ssh-port) mark_opt ssh-port; [ $# -ge 2 ] || usage_error "--ssh-port attend un entier"; SSH_PORT=$2; shift ;;
+        --ssh-root-login) mark_opt ssh-root-login; [ $# -ge 2 ] || usage_error "--ssh-root-login attend key|no|yes"; case "$2" in key) SSH_ROOT_LOGIN=prohibit-password ;; no | yes) SSH_ROOT_LOGIN=$2 ;; *) usage_error "--ssh-root-login attend key|no|yes" ;; esac; shift ;;
+        --serial-console) mark_opt serial-console; [ $# -ge 2 ] || usage_error "--serial-console attend yes|no"; case "$2" in yes) SERIAL_CONSOLE=1 ;; no) SERIAL_CONSOLE=0 ;; *) usage_error "--serial-console attend yes|no" ;; esac; shift ;;
+        --serial-baud) mark_opt serial-baud; [ $# -ge 2 ] || usage_error "--serial-baud attend un entier"; SERIAL_BAUD=$2; shift ;;
+        --usb-net) mark_opt usb-net; [ $# -ge 2 ] || usage_error "--usb-net attend yes|no"; case "$2" in yes) USB_NET=1 ;; no) USB_NET=0 ;; *) usage_error "--usb-net attend yes|no" ;; esac; shift ;;
+        --usb-internet) mark_opt usb-internet; [ $# -ge 2 ] || usage_error "--usb-internet attend yes|no"; case "$2" in yes) USB_INTERNET=1 ;; no) USB_INTERNET=0 ;; *) usage_error "--usb-internet attend yes|no" ;; esac; shift ;;
+        --usb0-addr) mark_opt usb0-addr; [ $# -ge 2 ] || usage_error "--usb0-addr attend une adresse CIDR"; USB0_ADDR=$2; shift ;;
+        --force-no-access) mark_opt force-no-access; FORCE_NO_ACCESS=1 ;;
         --no-expand) mark_opt no-expand; EXPAND=0 ;;
         --flash-sdboot) mark_opt flash-sdboot; FLASH_SDBOOT=1 ;;
         --uboot-image) mark_opt uboot-image; [ $# -ge 2 ] || usage_error "--uboot-image attend un fichier"; UBOOT_IMAGE=$2; shift ;;
@@ -206,6 +253,37 @@ fi
 if [ "$DRY_RUN" != 1 ] && [ "$VERIFY_ONLY" != 1 ] &&
     [ "$ROOT_PASSWORD" != 1 ] && [ -z "$ROOT_PASSWORD_FILE" ]; then
     die_code "$EXIT_CONFIG" "mot de passe root obligatoire : --root-password ou --root-password-file FILE (la console ACM en depend)"
+fi
+
+case "$SSH_PORT" in '' | *[!0-9]*) usage_error "--ssh-port doit etre un entier" ;; esac
+if [ "$SSH_PORT" -lt 1 ] || [ "$SSH_PORT" -gt 65535 ]; then
+    usage_error "--ssh-port hors plage 1-65535"
+fi
+case "$SERIAL_BAUD" in '' | *[!0-9]*) usage_error "--serial-baud doit etre un entier" ;; esac
+[ "$SERIAL_BAUD" -ge 1200 ] || usage_error "--serial-baud trop faible"
+case "$USB0_ADDR" in
+    '' | *[!0-9./]*) usage_error "--usb0-addr invalide" ;;
+    */*/* | */ | /*) usage_error "--usb0-addr invalide" ;;
+    */*) ;;
+    *) usage_error "--usb0-addr doit contenir un prefixe CIDR" ;;
+esac
+case "$USER_NAME" in
+    '' ) ;;
+    -* | *:* | */* | *[!A-Za-z0-9_.-]*) usage_error "--user invalide" ;;
+esac
+if [ -n "$USER_PASSWORD_FILE" ]; then
+    if [ ! -f "$USER_PASSWORD_FILE" ] || [ ! -r "$USER_PASSWORD_FILE" ]; then
+        die_code "$EXIT_CONFIG" "mot de passe utilisateur : fichier absent ou illisible : $USER_PASSWORD_FILE"
+    fi
+fi
+if [ "$SERIAL_CONSOLE" = 0 ] && [ "$SSH_SERVER" = none ] && [ "$FORCE_NO_ACCESS" = 0 ]; then
+    die_code "$EXIT_CONFIG" "aucun acces : serie et SSH sont desactives (ajoute --force-no-access pour assumer)"
+fi
+if [ "$USB_NET" = 0 ] && [ "$SSH_SERVER" = openssh ]; then
+    say "attention : SSH est active mais le reseau USB est desactive"
+fi
+if [ "$SSH_SERVER" = openssh ] && [ "$SSH_ROOT_LOGIN" = no ] && [ -z "$USER_NAME" ]; then
+    say "attention : root SSH interdit et aucun utilisateur cree"
 fi
 
 if [ "$DRY_RUN" = 1 ]; then
@@ -455,6 +533,35 @@ mount_config_rw() {
     die_code "$EXIT_CONFIG" "$part reste en lecture seule : il est probablement encore monte par l'automontage. Fais 'sudo umount $part' (ou ferme le gestionnaire de fichiers), verifie 'findmnt $part', puis relance."
 }
 
+set_sshd_option() {
+    local key=$1 value=$2 file="$MNT/etc/ssh/sshd_config"
+    [ -f "$file" ] || return 0
+    if grep -qE "^[#[:space:]]*$key([[:space:]]|$)" "$file"; then
+        sed -i -E "s|^[#[:space:]]*$key([[:space:]].*)?$|$key $value|" "$file"
+    else
+        printf '%s %s\n' "$key" "$value" >>"$file"
+    fi
+}
+
+link_default() { ln -sfn "/etc/init.d/$1" "$MNT/etc/runlevels/default/$1"; }
+unlink_default() { rm -f "$MNT/etc/runlevels/default/$1"; }
+
+generate_ssh_host_keys() {
+    local type key
+    command -v ssh-keygen >/dev/null 2>&1 || {
+        say "ssh-keygen absent : cles d'hote generees au premier boot"
+        return 0
+    }
+    for type in ed25519 rsa; do
+        key="$MNT/etc/ssh/ssh_host_${type}_key"
+        [ -s "$key" ] && continue
+        ssh-keygen -q -t "$type" -N "" -f "$key" >/dev/null 2>&1 ||
+            die_code "$EXIT_CONFIG" "generation de la cle $type impossible"
+        chmod 600 "$key"
+        chmod 644 "$key.pub"
+    done
+}
+
 # --- configuration du rootfs ---------------------------------------------
 a71_dg_echo "mount -t ext4 $PART <tmp> puis configuration"
 if [ "$DRY_RUN" != 1 ]; then
@@ -469,6 +576,18 @@ if [ "$DRY_RUN" != 1 ]; then
     verify_card_fs "$PART" ||
         die_code "$EXIT_WRITE" "la carte ne restitue pas un systeme de fichiers sain (e2fsck). L'image source est saine : carte/lecteur defectueux, ou partition encore occupee. Change de carte/lecteur puis relance."
     mount_config_rw "$PART" "$MNT"
+
+    BACKUP_DIR="$MNT/root/a71-backups/$(date +%Y%m%d-%H%M%S)"
+    mkdir -p "$BACKUP_DIR"
+    for rel in etc/hostname etc/hosts etc/timezone etc/resolv.conf \
+        etc/ssh/sshd_config etc/shadow etc/passwd etc/group \
+        etc/a71-gadget.conf etc/a71-net.conf; do
+        [ -e "$MNT/$rel" ] || continue
+        mkdir -p "$BACKUP_DIR/$(dirname "$rel")"
+        cp -a "$MNT/$rel" "$BACKUP_DIR/$rel"
+    done
+    chmod -R go-rwx "$BACKUP_DIR" 2>/dev/null || true
+    say "sauvegarde configuration : /root/a71-backups/$(basename "$BACKUP_DIR")"
 
     [ -f "$MNT/etc/alpine-release" ] || die_code "$EXIT_CONFIG" "rootfs inattendu (alpine-release absent)"
     [ -f "$MNT/boot/Image-embedded" ] || die_code "$EXIT_CONFIG" "/boot/Image-embedded absent"
@@ -486,22 +605,101 @@ if [ "$DRY_RUN" != 1 ]; then
         say "fuseau inconnu dans le rootfs : $TIMEZONE (UTC conserve)"
     fi
 
-    if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ]; then
-        key=$(tr -d '\r\n' <"$SSH_KEY")
-        case "$key" in
-            ssh-* | ecdsa-* | sk-ssh-* | sk-ecdsa-*) ;;
-            *) die_code "$EXIT_CONFIG" "cle publique invalide : $SSH_KEY" ;;
-        esac
-        mkdir -p "$MNT/root/.ssh"
-        chmod 700 "$MNT/root/.ssh"
-        touch "$MNT/root/.ssh/authorized_keys"
-        grep -qxF "$key" "$MNT/root/.ssh/authorized_keys" ||
-            printf '%s\n' "$key" >>"$MNT/root/.ssh/authorized_keys"
-        chmod 600 "$MNT/root/.ssh/authorized_keys"
-        chown 0:0 "$MNT/root/.ssh" "$MNT/root/.ssh/authorized_keys"
-        say "cle SSH root installee depuis $SSH_KEY"
+    if [ -n "$KEYMAP" ]; then
+        if [ -d "$MNT/usr/share/bkeymaps" ]; then
+            printf 'KEYMAP="/usr/share/bkeymaps/%s.bmap.gz"\n' "$KEYMAP" \
+                >"$MNT/etc/conf.d/loadkmap"
+            ln -sfn /etc/init.d/loadkmap "$MNT/etc/runlevels/boot/loadkmap"
+            say "keymap : $KEYMAP"
+        else
+            say "keymap ignore (bkeymaps absent du rootfs) : $KEYMAP"
+        fi
+    fi
+
+    if [ -n "$DNS_SERVERS" ]; then
+        : >"$MNT/etc/resolv.conf"
+        for ns in $DNS_SERVERS; do
+            printf 'nameserver %s\n' "$ns" >>"$MNT/etc/resolv.conf"
+        done
+        chmod 644 "$MNT/etc/resolv.conf"
+    fi
+
+    if [ "$NTP" = 1 ]; then
+        link_default chronyd
     else
-        say "aucune cle SSH fournie : SSH par cle restera inutilisable"
+        unlink_default chronyd
+    fi
+
+    mkdir -p "$MNT/etc"
+    {
+        printf 'USB_ECM=%s\n' "$USB_NET"
+        printf 'USB_SERIAL=%s\n' "$SERIAL_CONSOLE"
+        printf 'SERIAL_BAUD=%s\n' "$SERIAL_BAUD"
+    } >"$MNT/etc/a71-gadget.conf"
+    {
+        printf 'USB_NET=%s\n' "$USB_NET"
+        printf 'USB0_ADDR=%s\n' "$USB0_ADDR"
+        printf 'USB_DHCP=1\n'
+        printf 'USB_INTERNET=%s\n' "$USB_INTERNET"
+    } >"$MNT/etc/a71-net.conf"
+    chmod 644 "$MNT/etc/a71-gadget.conf" "$MNT/etc/a71-net.conf"
+
+    if [ "$USB_NET" = 1 ]; then
+        link_default a71-net
+    else
+        unlink_default a71-net
+        unlink_default a71-route
+    fi
+    if [ "$USB_NET" = 1 ] && [ "$USB_INTERNET" = 1 ]; then
+        link_default a71-route
+    else
+        unlink_default a71-route
+    fi
+    if [ "$SERIAL_CONSOLE" = 1 ]; then
+        link_default a71-console
+    else
+        unlink_default a71-console
+    fi
+    if [ "$USB_NET" = 1 ] || [ "$SERIAL_CONSOLE" = 1 ]; then
+        link_default a71-usb
+    else
+        unlink_default a71-usb
+    fi
+
+    if [ "$SSH_SERVER" = none ]; then
+        unlink_default sshd
+        say "SSH desactive (--ssh-server none)"
+    else
+        link_default sshd
+        generate_ssh_host_keys
+        set_sshd_option Port "$SSH_PORT"
+        set_sshd_option PermitRootLogin "$SSH_ROOT_LOGIN"
+        set_sshd_option PubkeyAuthentication yes
+        set_sshd_option PermitEmptyPasswords no
+        if [ "$PASSWORD_AUTH" = 1 ]; then
+            set_sshd_option PasswordAuthentication yes
+            say "attention : authentification SSH par mot de passe activee"
+        else
+            set_sshd_option PasswordAuthentication no
+        fi
+
+        if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ]; then
+            key=$(tr -d '\r\n' <"$SSH_KEY")
+            case "$key" in
+                ssh-* | ecdsa-* | sk-ssh-* | sk-ecdsa-*) ;;
+                *) die_code "$EXIT_CONFIG" "cle publique invalide : $SSH_KEY" ;;
+            esac
+            mkdir -p "$MNT/root/.ssh"
+            chmod 700 "$MNT/root/.ssh"
+            touch "$MNT/root/.ssh/authorized_keys"
+            grep -qxF "$key" "$MNT/root/.ssh/authorized_keys" ||
+                printf '%s\n' "$key" >>"$MNT/root/.ssh/authorized_keys"
+            chmod 600 "$MNT/root/.ssh/authorized_keys"
+            chown 0:0 "$MNT/root/.ssh" "$MNT/root/.ssh/authorized_keys"
+            say "cle SSH root installee depuis $SSH_KEY"
+        else
+            say "aucune cle SSH fournie : SSH par cle restera inutilisable"
+        fi
     fi
 
     ROOTPASS=""
@@ -524,16 +722,17 @@ if [ "$DRY_RUN" != 1 ]; then
         say "mot de passe root applique"
     fi
 
-    if [ "$PASSWORD_AUTH" = 1 ]; then
-        if grep -qE '^[#[:space:]]*PasswordAuthentication' "$MNT/etc/ssh/sshd_config"; then
-            sed -i -E 's/^[#[:space:]]*PasswordAuthentication.*/PasswordAuthentication yes/' \
-                "$MNT/etc/ssh/sshd_config"
-        else
-            printf '\nPasswordAuthentication yes\n' >>"$MNT/etc/ssh/sshd_config"
+    if [ -n "$USER_NAME" ]; then
+        user_args=(--root "$MNT" --name "$USER_NAME" --groups "$USER_GROUPS")
+        if [ -n "$SSH_KEY" ] && [ -f "$SSH_KEY" ] && [ "$SSH_SERVER" = openssh ]; then
+            user_args+=(--ssh-key "$SSH_KEY")
         fi
+        if [ -n "$USER_PASSWORD_FILE" ]; then
+            user_args+=(--password-file "$USER_PASSWORD_FILE")
+        fi
+        python3 "$REPO_ROOT/scripts/internal/setup-user.py" "${user_args[@]}" ||
+            die_code "$EXIT_CONFIG" "creation de l'utilisateur $USER_NAME impossible"
     fi
-
-    ln -sfn /etc/init.d/sshd "$MNT/etc/runlevels/default/sshd"
 
     {
         printf 'mode=disk-image\n'
@@ -541,6 +740,13 @@ if [ "$DRY_RUN" != 1 ]; then
         printf 'image_sha256=%s\n' "$IMAGE_SHA"
         printf 'device=%s\n' "$DEVICE"
         printf 'hostname=%s\n' "$HOSTNAME"
+        printf 'timezone=%s\n' "$TIMEZONE"
+        printf 'ssh_server=%s\n' "$SSH_SERVER"
+        printf 'ssh_port=%s\n' "$SSH_PORT"
+        printf 'serial_console=%s\n' "$SERIAL_CONSOLE"
+        printf 'usb_net=%s\n' "$USB_NET"
+        printf 'usb0_addr=%s\n' "$USB0_ADDR"
+        printf 'user=%s\n' "${USER_NAME:-none}"
         printf 'date=%s\n' "$(date -Is)"
     } >"$MNT/etc/a71-install"
     chmod 644 "$MNT/etc/a71-install"

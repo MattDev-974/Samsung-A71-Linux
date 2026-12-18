@@ -28,9 +28,9 @@ chmod 0755 /var/empty
 /usr/sbin/sshd -e
 
 # --- USB networking -------------------------------------------------------
-# The gadget exposes RNDIS + CDC-ECM so Windows, macOS and Linux all get a
-# network interface.  Enumeration takes a moment, so configure in the
-# background: the shell must be usable even with nothing plugged in.
+# The gadget exposes a single CDC-ECM interface (usb0). Enumeration takes a
+# moment, so configure in the background: the shell must be usable even with
+# nothing plugged in.
 sh /usr/local/sbin/usb-gadget.sh start >/dev/null 2>&1 || true
 
 setup_usb() {
@@ -42,7 +42,6 @@ setup_usb() {
         dev=$(basename "$sysif")
         case "$dev" in
             usb0) addr=172.16.42.1 ;;
-            usb1) addr=172.16.43.1 ;;
             *) continue ;;
         esac
         net=${addr%.*}
@@ -113,8 +112,7 @@ cat <<EOF
   Galaxy A71 (samsung-a71) - minimal Linux
   ----------------------------------------
   console : tty1 (screen) / ttyMSM0 (USB-serial debug)
-  ssh     : ssh root@172.16.42.1  (USB RNDIS)
-            ssh root@172.16.43.1  (USB CDC-ECM)
+  ssh     : ssh root@172.16.42.1  (USB CDC-ECM)
   wifi    : wifi-connect "<SSID>" "<password>"
   usb ifs : $(printf '%s\n' /sys/class/net/* | sed 's|.*/||' | tr '\n' ' ')
 
@@ -160,7 +158,6 @@ fi
                 ip route replace default via "$peer" dev usb0 2>/dev/null
             else
                 peer=$(awk '$3 ~ /^172\.16\.43\./ {print $3; exit}' /run/dnsmasq.leases 2>/dev/null)
-                [ -n "$peer" ] && ip route replace default via "$peer" dev usb1 2>/dev/null
             fi
         fi
         sleep 10

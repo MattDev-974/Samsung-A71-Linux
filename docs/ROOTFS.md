@@ -27,7 +27,7 @@ passe, ni clé privée, ni clé SSH hôte.
 | `e2fsprogs` | `fsck`/`mkfs` ext4 (racine A71ROOT) |
 | `util-linux` | `mount`, `blkid`, `switch_root` |
 | `kmod` | `modprobe`/`depmod` pour la release noyau |
-| `dhcpcd` | client DHCP sur `usb0`/`usb1` |
+| `dhcpcd` | client DHCP (non utilisé par usb0, serveur dnsmasq) |
 | `chrony` | synchronisation temporelle |
 
 Aucun paquet « au cas où ». Chaque paquet devra être enregistré dans un
@@ -45,7 +45,7 @@ inventaire déterministe avec version et dépôt d'origine.
 
 ## Réseau
 
-- interfaces USB gadget côté appareil : `usb0` (`172.16.42.1`), `usb1` (`172.16.43.1`) ;
+- interface USB gadget côté appareil : `usb0` ECM (`172.16.42.1`) ;
 - **DHCP** activé sur `usb0` (le client obtient son adresse côté hôte) ;
 - DNS : `/etc/resolv.conf` statique `nameserver 1.1.1.1` **ou** fourni par DHCP —
   politique à trancher : par défaut, `dhcpcd` gère `/etc/resolv.conf` ;

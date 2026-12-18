@@ -7,7 +7,16 @@ depend() {
     after a71-usb
 }
 
+CONFIG=/etc/a71-gadget.conf
+USB_SERIAL=1
+SERIAL_BAUD=115200
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
+
 start() {
+    [ "$USB_SERIAL" = 1 ] || { ebegin "USB ACM console disabled"; eend 0; return 0; }
     ebegin "Starting USB ACM console"
     # Le gadget ACM est cree par a71-usb ; attendre ttyGS0 puis lancer un
     # vrai getty/login (mot de passe root) et le relancer a chaque deconnexion.
@@ -20,7 +29,7 @@ start() {
         done
         while :; do
             [ -c /dev/ttyGS0 ] || { sleep 1; continue; }
-            setsid /sbin/getty -L 115200 ttyGS0 vt100 </dev/ttyGS0 >/dev/ttyGS0 2>&1
+            setsid /sbin/getty -L "$SERIAL_BAUD" ttyGS0 vt100 </dev/ttyGS0 >/dev/ttyGS0 2>&1
             sleep 1
         done
     ) &

@@ -69,7 +69,7 @@ rfkill vide
 aucune requête firmware observée
 aucun service QMI WCN3990 observé
 aucune nouvelle faute SMMU
-SSH ECM/RNDIS stable
+SSH ECM stable
 ```
 
 Verdicts :

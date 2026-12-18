@@ -6,10 +6,10 @@ Le build normal ne flashe **jamais**. Le seul flash supporté est U-Boot sur
 ```bash
 # 1. sauvegarder BOOT (obligatoire en pratique, voir plus bas)
 # 2. flasher
-sudo ./install.sh flash --boot-backup ~/boot-backup.img
+sudo ./flash-uboot.sh --boot-backup ~/boot-backup.img
 ```
 
-`install.sh flash` :
+`flash-uboot.sh` :
 
 - valide l'image avec `scripts/check-uboot-image.py` (contrat `sboot`) ;
 - refuse toute image invalide avant d'appeler Heimdall ;
@@ -76,7 +76,7 @@ sha256sum /root/boot-backup.img
   SHA-256 dans `docs/BASELINE-2026-12-17.md`.
 - Vérifier que la taille est exactement 67 108 864 octets (64 Mio).
 - Ne jamais flasher `BOOT` sans cette sauvegarde, sauf acte explicite
-  (`SANS-SAUVEGARDE` demandé par `install.sh flash`).
+  (`SANS-SAUVEGARDE` demandé par `flash-uboot.sh`).
 - Le nom exact de la partition peut varier (`boot`, `BOOT`, `bootdevice`) :
   le vérifier avec `ls -l /dev/block/by-name/` (Android) ou
   `ls -l /dev/disk/by-partlabel/` (Linux).

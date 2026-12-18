@@ -178,7 +178,7 @@ else
 fi
 if [ "$VARIANT" = "sdboot" ]; then
     STATUS_LINE="VALIDE APPAREIL le 2026-12-17 (SM-A715F) — voir docs/BASELINE-2026-12-17.md"
-    FLASH_LINE="Flasher avec : sudo ./install.sh flash --boot-backup FILE"
+    FLASH_LINE="Flasher avec : sudo ./flash-uboot.sh --boot-backup FILE"
 else
     STATUS_LINE="NON TESTE / NE PAS FLASHER sans procedure de rollback"
     FLASH_LINE="Flasher uniquement apres validation sur appareil et sauvegarde de BOOT."

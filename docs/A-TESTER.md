@@ -70,7 +70,7 @@ Attendu : 10/10 réussis.
 ## T-H — Rollback Android
 
 ```bash
-sudo ./install.sh flash --image ~/boot-backup.img --boot-backup ~/boot-backup.img
+sudo ./flash-uboot.sh --image ~/boot-backup.img --boot-backup ~/boot-backup.img
 # ou
 sudo heimdall flash --BOOT ~/boot-backup.img
 ```
@@ -96,7 +96,7 @@ versionné.
 
 ```bash
 ./build.sh --only heimdall
-sudo ./install.sh flash --boot-backup ~/boot-backup.img
+sudo ./flash-uboot.sh --boot-backup ~/boot-backup.img
 ```
 
 Attendu : flash complet sans interruption USB, avec

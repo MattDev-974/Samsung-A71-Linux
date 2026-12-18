@@ -1,24 +1,35 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
-description="Default route through the PC (internet sharing)"
+description="Default route through the PC (usb0 internet sharing)"
 
 depend() {
     need a71-net
     after a71-net
 }
 
+CONFIG=/etc/a71-net.conf
+USB_NET=1
+USB_INTERNET=1
+USB0_ADDR=172.16.42.1/24
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
+
 start() {
+    if [ "$USB_NET" != 1 ] || [ "$USB_INTERNET" != 1 ]; then
+        ebegin "Internet sharing disabled"
+        eend 0
+        return 0
+    fi
     ebegin "Default route through the PC"
+    net=${USB0_ADDR%/*}
+    net=${net%.*}
     (
         while :; do
             if ! ip route show default 2>/dev/null | grep -q '^default'; then
-                peer=$(awk '$3 ~ /^172\.16\.42\./ {print $3; exit}' /run/dnsmasq.leases 2>/dev/null)
-                if [ -n "$peer" ]; then
-                    ip route replace default via "$peer" dev usb0 2>/dev/null
-                else
-                    peer=$(awk '$3 ~ /^172\.16\.43\./ {print $3; exit}' /run/dnsmasq.leases 2>/dev/null)
-                    [ -n "$peer" ] && ip route replace default via "$peer" dev usb1 2>/dev/null
-                fi
+                peer=$(awk -v n="$net." '$3 ~ ("^" n) {print $3; exit}' /run/dnsmasq.leases 2>/dev/null)
+                [ -n "$peer" ] && ip route replace default via "$peer" dev usb0 2>/dev/null
             fi
             sleep 10
         done

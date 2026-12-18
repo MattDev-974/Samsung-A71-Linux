@@ -1,7 +1,8 @@
-# Contrat USB gadget historique
+# Contrat USB gadget (ECM)
 
-Source de vérité : `repo/base/` et l'initramfs historique extrait
-`work/compat/ir-ipv6`. Aucune valeur n'est supposée.
+Source de vérité : `base/`. Depuis le 2026-12-18, le gadget n'expose plus
+qu'une seule fonction réseau **CDC-ECM** (`usb0`). RNDIS et `usb1` ont été
+retirés ; la console ACM reste optionnelle.
 
 ## 1. ConfigFS
 
@@ -18,16 +19,14 @@ Source de vérité : `repo/base/` et l'initramfs historique extrait
 | manufacturer | `Nura` | 32 |
 | product | `Galaxy A71` | 33 |
 | serialnumber | `a71-0001` | 34 |
-| configuration | `RNDIS + ECM` | 37 |
-| MaxPower | `250` | 38 |
-| RNDIS | `functions/rndis.usb0` | 40 |
-| ACM (console) | `functions/acm.usb0` | ajout U-Boot |
-| ECM | `functions/ecm.usb0` | 42 |
-| MAC RNDIS device | `02:1a:71:00:00:01` | 41 |
-| MAC ECM device | `02:1a:71:00:00:02` | 43 |
-| MAC ECM host | `02:1a:71:00:00:03` | 44 |
-| ACM | `ttyGS0` (hote `/dev/ttyACM0`) | ajout |
-| liens config | `configs/c.1/rndis.usb0`, `ecm.usb0` | 46-47 |
+| configuration | `ECM` ou `ECM + ACM` | `usb-gadget.sh` |
+| MaxPower | `250` | `usb-gadget.sh` |
+| ACM (console, optionnel) | `functions/acm.usb0` | `USB_SERIAL=1` |
+| ECM | `functions/ecm.usb0` | `USB_ECM=1` |
+| MAC ECM device | `02:1a:71:00:00:01` | `usb-gadget.sh` |
+| MAC ECM host | `02:1a:71:00:00:02` | `usb-gadget.sh` |
+| ACM | `ttyGS0` (hote `/dev/ttyACM0`) | `a71-console` |
+| liens config | `configs/c.1/ecm.usb0`, `acm.usb0` | `usb-gadget.sh` |
 
 L'UDC n'est pas codé en dur : le script attend une entrée dans
 `/sys/class/udc` pendant 30 s (`usb-gadget.sh:50-60`), puis écrit son nom
@@ -40,20 +39,18 @@ dans `UDC` (`:66-68`). L'UDC observé historiquement est `a600000.usb`
 
 | Interface | Adresse | Rôle |
 |---|---|---|
-| `usb0` | `172.16.42.1/24` | RNDIS |
-| `usb1` | `172.16.43.1/24` | ECM |
-| hôte RNDIS | DHCP `172.16.42.100-150` | bail dnsmasq |
-| hôte ECM | DHCP `172.16.43.100-150` | bail dnsmasq |
+| `usb0` | `172.16.42.1/24` | ECM |
+| hôte | DHCP `172.16.42.100-150` | bail dnsmasq |
 
 - masque : `255.255.255.0` (`a71-system:53`) ;
 - passerelle DHCP : adresse du téléphone (`:54`) ;
 - DNS : `1.1.1.1`, `9.9.9.9` (`:55`) ;
-- route téléphone : pair DHCP, `usb0` puis `usb1` (`a71-system:157-174`) ;
+- route téléphone : pair DHCP, `usb0` uniquement (`a71-route`) ;
 - `repo/base/etc/resolv.conf` contient explicitement les deux DNS ;
 - `repo/base/scripts/host-nat.sh` documente le NAT hôte optionnel
   (`host-nat.sh:5-9,22-23`).
 
-Aucun `usb0`/`usb1` n'apparaît dans le journal runtime à 9 s. Le noyau dit
+Aucun `usb0` n'apparaît dans le journal runtime à 9 s. Le noyau dit
 seulement `dwc3 ... gadget init OK` (`dmesg.txt:551-553`), sans UDC ni
 configfs userspace.
 
@@ -63,7 +60,7 @@ Services :
 
 | Service | Rôle | Dépendances |
 |---|---|---|
-| `a71-usb` | démarre le gadget (RNDIS+ECM+ACM) | `need localmount`, `after devfs`, `before sshd` ; **ne fournit pas `net`** |
+| `a71-usb` | démarre le gadget (ECM + ACM optionnel) | `need localmount`, `after devfs`, `before sshd` ; **ne fournit pas `net`** |
 | `a71-console` | `getty`/`login` sur `ttyGS0` (mot de passe root) | `need a71-usb`, `after a71-usb` |
 | `a71-net` | adresses, dnsmasq, DHCP | `need a71-usb`, `before sshd`, `provide net` |
 | `a71-route` | route par défaut auto-réparante | `need a71-net`, `after a71-net` |
@@ -113,7 +110,7 @@ Absent :
 - `usr/local/sbin/usb-gadget.sh` ;
 - `etc/resolv.conf` ;
 - dnsmasq / configuration DHCP serveur ;
-- configuration `usb1`/ECM ;
+- configuration ECM ;
 - route par défaut vers le pair DHCP ;
 - filet de sécurité `10-a71-rescue.start`.
 

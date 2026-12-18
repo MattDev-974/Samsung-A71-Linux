@@ -18,13 +18,20 @@ rsync dtc cmake pkg-config g++ libusb-1.0` (les trois derniers pour Heimdall).
 ## Commandes
 
 ```bash
-./build.sh                    # tout, en réutilisant l'existant
+./build.sh all                # tout, en réutilisant l'existant
+./build.sh kernel             # deps, fetch, toolchain, noyau + modules
+./build.sh uboot              # deps, fetch, toolchain, U-Boot sdboot
+./build.sh image              # chaîne complète jusqu'à l'image SD
+./build.sh deps               # vérification des dépendances hôte
+./build.sh fetch              # sources épinglées + toolchain
 ./build.sh --force            # tout reconstruire
 ./build.sh --from rootfs      # reprendre à une étape
 ./build.sh --to rootfs        # s'arrêter après une étape
 ./build.sh --only sd --force  # une seule étape
 ./build.sh --dry-run          # afficher les commandes
 ```
+
+Les raccourcis sont exclusifs avec `--from/--to/--only`.
 
 Étapes : `deps fetch toolchain minirootfs apkbootstrap kernel base modules
 rootfs initramfs image dtb uboot heimdall finalize ext4 sd`.
@@ -41,7 +48,13 @@ out/uboot/sdboot/boot-uboot-sdboot.img   image BOOT U-Boot
 build/tools/heimdall/bin/heimdall       Heimdall compilé (flash)
 work/sdcard/A71ROOT.ext4                rootfs ext4
 work/sdcard/a71-sd.img                  image SD complète
+out/BUILDINFO.txt                       versions + hashes
+out/a71-build.json                      manifeste (setup.sh, flash-uboot.sh)
 ```
+
+`out/a71-build.json` contient les chemins, tailles et SHA-256 des artefacts
+disponibles, ainsi que les commits noyau/U-Boot et l'epoch. `setup.sh` refuse
+une image qui ne correspond pas au manifeste.
 
 ## Sources et intégrité
 

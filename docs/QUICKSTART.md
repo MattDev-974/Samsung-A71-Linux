@@ -116,7 +116,7 @@ Si tu n'as pas utilisé `--flash-sdboot` :
 4. Flasher :
 
 ```bash
-sudo ./install.sh flash --boot-backup ~/boot-backup.img
+sudo ./flash-uboot.sh --boot-backup ~/boot-backup.img
 ```
 
 Seule la partition `BOOT` est écrite.
@@ -134,8 +134,7 @@ manque, U-Boot retombe en fastboot.
 Rebrancher l'USB au PC :
 
 - `/dev/ttyACM0` : console `login` root (`a71-console`, mot de passe) ;
-- `usb0` : `172.16.42.1/24` (RNDIS + DHCP) ;
-- `usb1` : `172.16.43.1/24` (ECM).
+- `usb0` : `172.16.42.1/24` (CDC-ECM + DHCP).
 
 ## 8. Se connecter
 
@@ -174,9 +173,9 @@ sudo heimdall flash --BOOT /chemin/vers/boot-android.img
 
 | Symptôme | Piste |
 |---|---|
-| Retour immédiat en Download mode | `BOOT` mal flashé → `sudo ./install.sh flash` |
+| Retour immédiat en Download mode | `BOOT` mal flashé → `sudo ./flash-uboot.sh` |
 | Écran noir, pas d'USB | attendre 90 s, vérifier `lsusb | grep 1d6b` |
-| Pas de `/dev/ttyACM0` | vérifier `usb0`/`usb1` sur le PC, rebrancher |
+| Pas de `/dev/ttyACM0` | vérifier `usb0` sur le PC, rebrancher ; la console a peut-être été désactivée à l’installation |
 | Pas d'adresse `172.16.42.x` | DHCP du téléphone : `ip addr` côté PC, rebrancher |
 | SSH refusé | clé absente de `/root/.ssh/authorized_keys` ; utiliser la console ACM et le mot de passe root |
 | `rc-service: not found` | tu es dans l'initramfs de test, pas dans le rootfs |

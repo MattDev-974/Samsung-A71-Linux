@@ -1,15 +1,23 @@
 #!/bin/sh
-# usb-gadget.sh - expose the phone as a USB network card (RNDIS + CDC-ECM).
+# usb-gadget.sh - expose the phone as a single CDC-ECM network card.
 #
-# The host operating system gets a new Ethernet interface; the phone answers
-# DHCP on 172.16.42.0/24 (RNDIS interface) and 172.16.43.0/24 (ECM interface)
-# and runs sshd, so `ssh root@172.16.42.1` works on Linux, macOS and Windows.
+# Linux support is maximal with ECM (cdc_ether), so RNDIS and the second
+# usb1 interface are intentionally not created. The ACM serial function is
+# optional and controlled by /etc/a71-gadget.conf.
 set -eu
 # shellcheck disable=SC3040 # pipefail est teste avant usage
 if (set -o pipefail) 2>/dev/null; then set -o pipefail; fi
 
 CFS=/sys/kernel/config
 G=$CFS/usb_gadget/a71
+
+CONFIG=/etc/a71-gadget.conf
+USB_ECM=1
+USB_SERIAL=1
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
 
 start() {
     modprobe libcomposite 2>/dev/null || true
@@ -19,6 +27,11 @@ start() {
     fi
     [ -d "$CFS/usb_gadget" ] || { echo "configfs/usb_gadget unavailable"; echo "a71-gadget: configfs indisponible" > /dev/kmsg; return 1; }
     echo "a71-gadget: configfs ok" > /dev/kmsg
+
+    if [ "$USB_ECM" != 1 ] && [ "$USB_SERIAL" != 1 ]; then
+        echo "a71-gadget: ECM et ACM desactives" > /dev/kmsg
+        return 0
+    fi
 
     if [ ! -d "$G" ]; then
         mkdir -p "$G"
@@ -36,22 +49,28 @@ start() {
         echo "a71-0001" > "$G/strings/0x409/serialnumber"
 
         mkdir -p "$G/configs/c.1/strings/0x409"
-        echo "RNDIS + ECM" > "$G/configs/c.1/strings/0x409/configuration"
+        if [ "$USB_ECM" = 1 ] && [ "$USB_SERIAL" = 1 ]; then
+            echo "ECM + ACM" > "$G/configs/c.1/strings/0x409/configuration"
+        elif [ "$USB_ECM" = 1 ]; then
+            echo "ECM" > "$G/configs/c.1/strings/0x409/configuration"
+        else
+            echo "ACM" > "$G/configs/c.1/strings/0x409/configuration"
+        fi
         echo 250 > "$G/configs/c.1/MaxPower"
 
-        mkdir -p "$G/functions/rndis.usb0"
-        echo "02:1a:71:00:00:01" > "$G/functions/rndis.usb0/dev_addr"
-        mkdir -p "$G/functions/ecm.usb0"
-        echo "02:1a:71:00:00:02" > "$G/functions/ecm.usb0/dev_addr"
-        echo "02:1a:71:00:00:03" > "$G/functions/ecm.usb0/host_addr"
+        if [ "$USB_ECM" = 1 ]; then
+            mkdir -p "$G/functions/ecm.usb0"
+            echo "02:1a:71:00:00:01" > "$G/functions/ecm.usb0/dev_addr"
+            echo "02:1a:71:00:00:02" > "$G/functions/ecm.usb0/host_addr"
+            ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/ecm.usb0"
+        fi
 
-        ln -sf "$G/functions/rndis.usb0" "$G/configs/c.1/rndis.usb0"
-        ln -sf "$G/functions/ecm.usb0" "$G/configs/c.1/ecm.usb0"
-
-        # Console serie USB-C : garde un shell de debug meme quand le
-        # reseau USB est casse. Le service a71-console l'ouvre sur ttyGS0.
-        mkdir -p "$G/functions/acm.usb0"
-        ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+        # Console serie USB-C optionnelle. Le service a71-console ouvre un
+        # vrai getty/login sur ttyGS0 ; aucun shell sans mot de passe.
+        if [ "$USB_SERIAL" = 1 ]; then
+            mkdir -p "$G/functions/acm.usb0"
+            ln -sf "$G/functions/acm.usb0" "$G/configs/c.1/acm.usb0"
+        fi
     fi
 
     # le controleur dwc3 enregistre son UDC de facon asynchrone : attendre

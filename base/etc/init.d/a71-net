@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
 # shellcheck shell=sh disable=SC2034 # description est lu par openrc-run
-description="A71 USB network addressing, DHCP server and default route"
+description="A71 USB ECM addressing and DHCP server"
 
 depend() {
     need a71-usb
@@ -8,46 +8,50 @@ depend() {
     provide net
 }
 
+CONFIG=/etc/a71-net.conf
+USB_NET=1
+USB0_ADDR=172.16.42.1/24
+USB_DHCP=1
+if [ -r "$CONFIG" ]; then
+    # shellcheck disable=SC1090
+    . "$CONFIG"
+fi
+
 setup() {
+    [ "$USB_NET" = 1 ] || return 0
     conf=/run/dnsmasq-usb.conf
     : > "$conf"
-    found=0
-    for sysif in /sys/class/net/usb*; do
-        [ -e "$sysif" ] || continue
-        dev=${sysif##*/}
-        case "$dev" in
-            usb0) addr=172.16.42.1 ;;
-            usb1) addr=172.16.43.1 ;;
-            *) continue ;;
-        esac
-        net=${addr%.*}
-        ip link set "$dev" up 2>/dev/null
-        ip addr show dev "$dev" 2>/dev/null | grep -q "inet $addr/" || \
-            ip addr add "$addr/24" dev "$dev" 2>/dev/null
+    addr=${USB0_ADDR%/*}
+    net=${addr%.*}
+    [ -e /sys/class/net/usb0 ] || return 1
+    ip link set usb0 up 2>/dev/null
+    ip addr show dev usb0 2>/dev/null | grep -q "inet $addr/" || \
+        ip addr add "$USB0_ADDR" dev usb0 2>/dev/null
+    if [ "$USB_DHCP" = 1 ]; then
         {
-            echo "interface=$dev"
-            echo "dhcp-range=$dev,$net.100,$net.150,255.255.255.0,24h"
-            echo "dhcp-option=$dev,3,$addr"
-            echo "dhcp-option=$dev,6,1.1.1.1,9.9.9.9"
+            echo "interface=usb0"
+            echo "dhcp-range=usb0,$net.100,$net.150,255.255.255.0,24h"
+            echo "dhcp-option=usb0,3,$addr"
+            echo "dhcp-option=usb0,6,1.1.1.1,9.9.9.9"
         } >> "$conf"
-        found=1
-    done
-    [ "$found" = 1 ]
+    fi
+    return 0
 }
 
 start() {
+    [ "$USB_NET" = 1 ] || { ebegin "USB network disabled"; eend 0; return 0; }
     ebegin "Configuring USB network"
     i=0
     while [ $i -lt 60 ]; do
         setup && break
         i=$((i + 1)); sleep 1
     done
-    [ $i -lt 60 ] || { echo "a71-net: aucune interface USB" > /dev/kmsg; eend 1 "no USB interface"; return 1; }
+    [ $i -lt 60 ] || { echo "a71-net: usb0 absent" > /dev/kmsg; eend 1 "no usb0"; return 1; }
 
     # resolv.conf : cree par le service si absent (image sans DHCP client)
     [ -s /etc/resolv.conf ] || printf 'nameserver 1.1.1.1\nnameserver 9.9.9.9\n' > /etc/resolv.conf
 
-    if ! pidof dnsmasq >/dev/null 2>&1; then
+    if [ "$USB_DHCP" = 1 ] && ! pidof dnsmasq >/dev/null 2>&1; then
         {
             echo "bind-interfaces"
             echo "user=root"
@@ -59,7 +63,7 @@ start() {
         } > /run/dnsmasq.conf
         dnsmasq --conf-file=/run/dnsmasq.conf || { eend 1 "dnsmasq"; return 1; }
     fi
-    echo "a71-net: usb0/usb1 configures, dnsmasq lance" > /dev/kmsg
+    echo "a71-net: usb0 configure, dnsmasq lance" > /dev/kmsg
     eend 0
 }
 

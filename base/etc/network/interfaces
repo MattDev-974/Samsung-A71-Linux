@@ -1,3 +1,4 @@
-# Les interfaces du telephone sont gerees par le service a71-net.
+# lo est standard ; usb0 (ECM) est configuree par le service a71-net
+# selon /etc/a71-net.conf. Aucun usb1, aucun RNDIS.
 auto lo
 iface lo inet loopback

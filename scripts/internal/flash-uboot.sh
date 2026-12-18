@@ -3,9 +3,8 @@
 #
 # flash-uboot.sh - flashe U-Boot sdboot sur la partition BOOT du telephone.
 #
-#   sudo ./install.sh flash
-#   sudo ./install.sh flash --boot-backup ~/boot-backup.img
-#   sudo ./install.sh flash --image out/uboot/sdboot/boot-uboot-sdboot.img
+#   sudo ./flash-uboot.sh --boot-backup ~/boot-backup.img
+#   sudo ./flash-uboot.sh --image out/uboot/sdboot/boot-uboot-sdboot.img
 #
 # Le telephone doit etre en Download mode (Volume Haut + Bas + USB).
 # Aucune autre partition n'est touchee.
@@ -38,7 +37,7 @@ usage() {
 $PROG - flasher U-Boot sur la partition BOOT
 
 Usage
-  sudo ./install.sh flash [--image FILE] [--boot-backup FILE]
+  sudo ./flash-uboot.sh [--image FILE] [--boot-backup FILE]
                           [--variant NAME] [--yes] [--dry-run]
 
 Options
