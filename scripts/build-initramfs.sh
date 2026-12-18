@@ -39,6 +39,7 @@ Usage
 Options
   --rootfs DIR              rootfs valide (scripts/validate-rootfs.sh)
   --kernel-config FILE      .config final valide
+  --kernel-build DIR        sortie de kernel-build.sh (module_count source)
   --kernel-release STR      release attendue : 6.18.0-rc1-a71+
   --output DIR              repertoire de sortie
   --source-date-epoch N     epoch reproductible (ex. 1760369959)
@@ -50,6 +51,7 @@ EOF
 
 ROOTFS=""
 KERNEL_CONFIG=""
+KERNEL_BUILD=""
 KERNEL_RELEASE=""
 OUT_DIR=""
 EPOCH=""
@@ -64,6 +66,7 @@ while [ $# -gt 0 ]; do
         -h | --help) usage; exit "$EXIT_OK" ;;
         --rootfs) mark_opt rootfs; [ $# -ge 2 ] || usage_error "--rootfs attend un repertoire"; ROOTFS=$2; shift ;;
         --kernel-config) mark_opt kernel-config; [ $# -ge 2 ] || usage_error "--kernel-config attend un fichier"; KERNEL_CONFIG=$2; shift ;;
+        --kernel-build) mark_opt kernel-build; [ $# -ge 2 ] || usage_error "--kernel-build attend un repertoire"; KERNEL_BUILD=$2; shift ;;
         --kernel-release) mark_opt kernel-release; [ $# -ge 2 ] || usage_error "--kernel-release attend une valeur"; KERNEL_RELEASE=$2; shift ;;
         --output) mark_opt output; [ $# -ge 2 ] || usage_error "--output attend un repertoire"; OUT_DIR=$2; shift ;;
         --source-date-epoch) mark_opt source-date-epoch; [ $# -ge 2 ] || usage_error "--source-date-epoch attend un entier"; EPOCH=$2; shift ;;
@@ -77,6 +80,9 @@ done
 
 [ -n "$ROOTFS" ] || usage_error "--rootfs est obligatoire"
 [ -n "$KERNEL_CONFIG" ] || usage_error "--kernel-config est obligatoire"
+if [ -n "$KERNEL_BUILD" ] && [ ! -d "$KERNEL_BUILD" ]; then
+    usage_error "--kernel-build : repertoire absent : $KERNEL_BUILD"
+fi
 [ -n "$KERNEL_RELEASE" ] || usage_error "--kernel-release est obligatoire"
 [ -n "$OUT_DIR" ] || usage_error "--output est obligatoire"
 [ -n "$EPOCH" ] || usage_error "--source-date-epoch est obligatoire"
@@ -114,13 +120,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# 1) rootfs reellement valide (lecture seule).
-"$REPO_ROOT/scripts/validate-rootfs.sh" \
-    --rootfs "$ROOTFS" \
-    --manifest "$REPO_ROOT/manifest.yaml" \
-    --ownership-manifest "$ROOTFS/reports/ownership-manifest.txt" \
-    --report "$TMP_OUT/rootfs-validation.txt" >/dev/null 2>&1 ||
+# 1) rootfs reellement valide (lecture seule). En cas d'echec, afficher les
+# lignes non-OK du rapport et la sortie du validateur, jamais /dev/null.
+validation_args=(
+    --rootfs "$ROOTFS"
+    --manifest "$REPO_ROOT/manifest.yaml"
+    --ownership-manifest "$ROOTFS/reports/ownership-manifest.txt"
+    --report "$TMP_OUT/rootfs-validation.txt"
+)
+[ -n "$KERNEL_BUILD" ] && validation_args+=(--kernel-build "$KERNEL_BUILD")
+if ! "$REPO_ROOT/scripts/validate-rootfs.sh" "${validation_args[@]}" \
+    >"$TMP_OUT/rootfs-validation.out" 2>&1; then
+    printf 'build-initramfs: rootfs non valide (E1)\n' >&2
+    if [ -f "$TMP_OUT/rootfs-validation.txt" ]; then
+        grep -E '^(FAIL|RESULTAT=|nonconformites=|checks=)' \
+            "$TMP_OUT/rootfs-validation.txt" >&2 || true
+    fi
+    cat "$TMP_OUT/rootfs-validation.out" >&2 || true
     die_code "$EXIT_INPUT" "rootfs non valide (E1)"
+fi
 
 # 2) pilotes critiques integres =y, donc aucun module dans l'initramfs.
 CRITICAL_SYMBOLS="

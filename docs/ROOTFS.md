@@ -164,7 +164,7 @@ Le rootfs `work/rootfs/rootfs-functional-usb-c` (et `-d` pour la
 reproductibilité) contient **100 paquets** : les 97 précédents plus
 `dnsmasq`, `dnsmasq-common` et `dnsmasq-openrc`.
 
-Services ajoutés : `a71-usb`, `a71-net`, `a71-ssh-keys`, `a71-bootlog`.
+Services ajoutés : `a71-usb`, `a71-net`, `a71-route`, `a71-clock`, `a71-console` ; les clés hôte sont générées par `etc/local.d/firstboot.start` et les diagnostics par `10-a71-rescue.start`.
 Le manifeste passe à **2106 entrées**. `/init -> /sbin/init` est conservé.
 `ipv6.ko` est neutralisé par `etc/modprobe.d/a71-historical-kernel.conf`
 (`blacklist ipv6`, `install ipv6 /bin/false`) ; IPv6 intégré au noyau #35

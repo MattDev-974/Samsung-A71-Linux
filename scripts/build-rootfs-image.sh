@@ -24,7 +24,7 @@ EXIT_VERIFY=5
 EXIT_OUTPUT=6
 
 DEFAULT_SIZE=1073741824   # 1 GiB : marge documentee, tres loin des 29 Gio
-EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
+EXPECTED_MODULES=${A71_EXPECTED_MODULES:-}
 DEFAULT_INODES=16384
 POLICY="$REPO_ROOT/configs/rootfs-mode-policy.txt"
 HELPER="$REPO_ROOT/scripts/ext4-manifest.py"
@@ -95,6 +95,18 @@ case "$SIZE" in '' | *[!0-9]*) usage_error "--size doit etre un entier" ;; esac
 [ -f "$HELPER" ] || die_code "$EXIT_INPUT" "helper ext4 absent"
 [ -f "$POLICY" ] || die_code "$EXIT_INPUT" "politique de modes absente"
 ROOTFS=$(cd "$ROOTFS" && pwd -P) || die_code "$EXIT_INPUT" "rootfs inaccessible"
+
+# Source de verite du nombre de modules : le rootfs d'entree. Si build.sh a
+# deja exporte A71_EXPECTED_MODULES (build-summary du noyau), verifier qu'il
+# correspond ; sinon le deduire du rootfs, jamais d'une constante.
+MODULE_COUNT=$(find "$ROOTFS/lib/modules/6.18.0-rc1-a71+" -name '*.ko' 2>/dev/null | wc -l | tr -d ' ')
+[ "$MODULE_COUNT" -gt 0 ] ||
+    die_code "$EXIT_INPUT" "aucun module .ko dans $ROOTFS/lib/modules/6.18.0-rc1-a71+"
+if [ -z "$EXPECTED_MODULES" ]; then
+    EXPECTED_MODULES=$MODULE_COUNT
+elif [ "$EXPECTED_MODULES" != "$MODULE_COUNT" ]; then
+    die_code "$EXIT_INPUT" "module_count rootfs ($MODULE_COUNT) != A71_EXPECTED_MODULES ($EXPECTED_MODULES)"
+fi
 OWN=$(realpath -e -- "$OWN") || die_code "$EXIT_INPUT" "manifeste inaccessible"
 
 for tool in mke2fs debugfs e2fsck dumpe2fs tar sha256sum python3; do
