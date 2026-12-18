@@ -300,6 +300,28 @@ if [ "$DRY_RUN" != 1 ]; then
     say "relecture verifiee : $READBACK_SHA"
 fi
 
+# Les environnements de bureau montent automatiquement la partition des que
+# le noyau relit la table. sfdisk/e2fsck refusent alors la cible (EBUSY).
+# On detache explicitement la partition avant chaque operation critique.
+unmount_part() {
+    local part=$1 target
+    while IFS= read -r target; do
+        [ -n "$target" ] || continue
+        umount "$target" 2>/dev/null || umount -l "$target" 2>/dev/null || true
+    done < <(findmnt -rn -S "$part" -o TARGET 2>/dev/null || true)
+    umount "$part" 2>/dev/null || umount -l "$part" 2>/dev/null || true
+    if command -v swapoff >/dev/null 2>&1; then
+        swapoff "$part" 2>/dev/null || true
+    fi
+    # udisks peut avoir monte la carte via le bus utilisateur.
+    if command -v udisksctl >/dev/null 2>&1; then
+        udisksctl unmount -b "$part" >/dev/null 2>&1 || true
+    fi
+    if command -v udevadm >/dev/null 2>&1; then
+        udevadm settle 2>/dev/null || true
+    fi
+}
+
 reread_partitions() {
     partprobe "$DEVICE" >/dev/null 2>&1 || true
     blockdev --rereadpt "$DEVICE" >/dev/null 2>&1 || true
@@ -326,6 +348,7 @@ reread_partitions() {
 a71_dg_echo "partprobe $DEVICE / attente de $PART"
 if [ "$DRY_RUN" != 1 ]; then
     reread_partitions || die_code "$EXIT_WRITE" "partition $PART absente apres ecriture"
+    unmount_part "$PART"
 fi
 
 # --- extension a toute la carte ------------------------------------------
@@ -339,10 +362,12 @@ if [ "$EXPAND" = 1 ]; then
     [ "$NEW_SIZE" -gt 0 ] || die_code "$EXIT_WRITE" "taille de partition invalide"
     a71_dg_echo "sfdisk -N 1 $DEVICE : start=$START_SECTOR size=$NEW_SIZE type=83"
     if [ "$DRY_RUN" != 1 ]; then
+        unmount_part "$PART"
         printf '%s,%s,83\n' "$START_SECTOR" "$NEW_SIZE" |
             sfdisk --force --no-reread -N 1 "$DEVICE" >/dev/null ||
             die_code "$EXIT_WRITE" "redimensionnement de la table impossible"
         reread_partitions || die_code "$EXIT_WRITE" "partition $PART absente apres extension"
+        unmount_part "$PART"
         # Verifier que le noyau voit la nouvelle taille avant resize2fs.
         i=0
         while [ "$i" -lt 30 ]; do
@@ -351,10 +376,18 @@ if [ "$EXPAND" = 1 ]; then
             sleep 1
         done
         [ "$(blockdev --getsz "$PART" 2>/dev/null || echo 0)" = "$NEW_SIZE" ] ||
-            die_code "$EXIT_WRITE" "le noyau ne voit pas la nouvelle taille de $PART"
+            die_code "$EXIT_WRITE" "le noyau ne voit pas la nouvelle taille de $PART (demonte $PART puis relance)"
         rc=0
-        e2fsck -f -p "$PART" || rc=$?
-        [ "$rc" -le 1 ] || die_code "$EXIT_WRITE" "e2fsck a echoue (code $rc)"
+        for i in 1 2 3; do
+            unmount_part "$PART"
+            rc=0
+            e2fsck -f -p "$PART" || rc=$?
+            [ "$rc" -le 1 ] && break
+            [ "$rc" -eq 8 ] || break
+            sleep 2
+        done
+        [ "$rc" -le 1 ] ||
+            die_code "$EXIT_WRITE" "e2fsck a echoue (code $rc) : $PART est probablement monte automatiquement ; fais 'sudo umount $PART' puis relance, ou utilise --no-expand"
         resize2fs "$PART" || die_code "$EXIT_WRITE" "resize2fs a echoue"
     fi
 fi
@@ -362,6 +395,7 @@ fi
 # --- configuration du rootfs ---------------------------------------------
 a71_dg_echo "mount -t ext4 $PART <tmp> puis configuration"
 if [ "$DRY_RUN" != 1 ]; then
+    unmount_part "$PART"
     MNT=$(mktemp -d /tmp/a71-sd-mnt-XXXXXXXX) || die_code "$EXIT_CONFIG" "point de montage impossible"
     # shellcheck disable=SC2317,SC2329 # appelee par le trap EXIT
     cleanup_mnt() {

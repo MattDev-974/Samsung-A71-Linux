@@ -165,4 +165,10 @@ a71_dg_confirm() {
 }
 
 # Affiche une commande planifiee sans l'executer.
-a71_dg_echo() { printf '[dry-run] %s\n' "$*" >&2; }
+a71_dg_echo() {
+    if [ "$A71_DRY_RUN" = 1 ]; then
+        printf '[dry-run] %s\n' "$*" >&2
+    else
+        printf '[cmd] %s\n' "$*" >&2
+    fi
+}
