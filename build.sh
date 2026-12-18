@@ -441,7 +441,7 @@ step_kernel() {
     run "$REPO_ROOT/scripts/kernel-build.sh" \
         --kernel-source "$REPO_ROOT/src/kernel" \
         --config "$REPO_ROOT/configs/a71-kernel.config" \
-        --toolchain-root "$TC_BASE" \
+        --toolchain-root "$(cd "$TC_BASE" && pwd -P)" \
         --output "$KERNEL_BUILD" \
         --jobs "$JOBS" "${extra[@]}"
 }
