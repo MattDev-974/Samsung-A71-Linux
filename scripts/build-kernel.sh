@@ -23,7 +23,7 @@ fi
 
 BUILD="$ROOT/build"
 KSRC="$ROOT/src/kernel"
-KOUT="$BUILD/kernel-out"
+KOUT="$ROOT/work/kernel-build/kbuild"
 TC="$ROOT/toolchain/aarch64--glibc--stable-2024.05-1/bin/aarch64-buildroot-linux-gnu-"
 
 mkdir -p "$BUILD" "$ROOT/out"
@@ -32,6 +32,13 @@ KERNEL_COMMIT=$(manifest_get "$MANIFEST" kernel.commit) || die "manifeste : kern
 if is_todo_value "$KERNEL_COMMIT"; then
     die "manifeste : kernel.commit non résolue ($KERNEL_COMMIT)"
 fi
+
+# Memes variables que scripts/kernel-build.sh : l'Image doit etre
+# reproductible (pas d'horodatage ni d'utilisateur hote).
+: "${SOURCE_DATE_EPOCH:=$(git -C "$KSRC" show -s --format=%ct "$KERNEL_COMMIT" 2>/dev/null || date +%s)}"
+export SOURCE_DATE_EPOCH
+KBUILD_BUILD_TIMESTAMP=$(LC_ALL=C TZ=UTC date -u -d "@$SOURCE_DATE_EPOCH" '+%Y-%m-%d %H:%M:%S UTC')
+export KBUILD_BUILD_TIMESTAMP KBUILD_BUILD_USER=a71-builder KBUILD_BUILD_HOST=a71-build KBUILD_BUILD_VERSION=1
 CONFIG_SHA=$(manifest_get "$MANIFEST" kernel_config.vendored_sha256) || die "manifeste : kernel_config.vendored_sha256 absente"
 if is_todo_value "$CONFIG_SHA"; then
     die "manifeste : kernel_config.vendored_sha256 non résolue"

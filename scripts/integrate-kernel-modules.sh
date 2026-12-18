@@ -277,6 +277,9 @@ rm -f "$TMPDIR_BASE_FILES" "$TMPDIR_COPY_FILES"
 DEST_MOD_PATH="$WORK/lib/modules/$EXPECTED_RELEASE"
 mkdir -p "$DEST_MOD_PATH"
 cp -a "$SRC_MOD_PATH/." "$DEST_MOD_PATH/" || die_code "$EXIT_MODULES" "copie des modules impossible"
+# modules_install cree build/source -> chemin du build hote : ne jamais
+# embarquer ce chemin dans le rootfs (reproductibilite de l'ext4/SD).
+rm -f "$DEST_MOD_PATH/build" "$DEST_MOD_PATH/source"
 
 mapfile -t DST_KO < <(find "$DEST_MOD_PATH" -type f -name '*.ko' 2>/dev/null | sort)
 DST_COUNT=${#DST_KO[@]}
@@ -338,6 +341,7 @@ WORK2=$(mktemp -d "$(dirname "$OUT_DIR")/.a71-rootfs-work2-XXXXXXXX") ||
 cp -a "$ROOTFS_BASE/." "$WORK2/" || die_code "$EXIT_OUTPUT" "seconde copie impossible"
 mkdir -p "$WORK2/lib/modules/$EXPECTED_RELEASE"
 cp -a "$SRC_MOD_PATH/." "$WORK2/lib/modules/$EXPECTED_RELEASE/" || die_code "$EXIT_MODULES" "seconde copie des modules impossible"
+rm -f "$WORK2/lib/modules/$EXPECTED_RELEASE/build" "$WORK2/lib/modules/$EXPECTED_RELEASE/source"
 set +e
 env -i LC_ALL=C LANG=C TZ=UTC PATH=/usr/bin:/bin \
     "$DEPMOD_EXEC" -b "$WORK2" -C /dev/null "$EXPECTED_RELEASE" >/dev/null 2>&1

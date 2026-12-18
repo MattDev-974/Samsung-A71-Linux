@@ -402,6 +402,10 @@ def check_modules(root, release, report, expected_modules=None, source=""):
         dep_lines = []
     report.check(len(dep_lines) == expected_modules, "modules_dep_count",
                  "%d lignes (attendu %d)" % (len(dep_lines), expected_modules))
+    for name in ("build", "source"):
+        report.check(not os.path.lexists(os.path.join(release_dir, name)),
+                     "modules_no_%s_link" % name,
+                     "chemin de build hote interdit")
 
     legacy = []
     for base, _dirs, files in os.walk(root):
