@@ -119,6 +119,19 @@ jobs:
         run: |
           ./scripts/clean-clone-build.sh --quick --ref "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
 
+  build-chain:
+    name: Chaine etapes 1-9 sur work vierge
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependances hote
+        run: |
+          sudo ./build.sh --install-deps
+          ./build.sh --install-deps --local-deps
+      - name: Etapes 1 a 9 (work/ vierge)
+        run: ./tests/build-chain/run-tests.sh
+
   base-build:
     name: Base Alpine x86_64 reproductible
     runs-on: ubuntu-latest
