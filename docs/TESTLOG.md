@@ -518,24 +518,26 @@ non-conformités avant).
 - `tests/build-chain/run-tests.sh` : contrôle de l'initramfs intégré après
   l'étape image.
 
-### Clean clone 1-17 après correction (non testé appareil)
+### Clean clone final après les correctifs initramfs/DTB
 
-Arbre `--from-worktree` vierge de `work/`, `out/`, `build/`, `src/`,
-`toolchain/` ; `run-tests.sh --with-loop` :
+Arbre `git archive HEAD` séparé, `src/` et `toolchain/` réutilisés. Le
+build 1–13, puis dtb/uboot et finalize/ext4/sd, passe. Heimdall n'a pas été
+rejoué ici (libusb absent de l'hôte) ; le job CI `heimdall` reste la
+référence.
 
 ```text
-run-tests: OK - 1..17, 581 modules, vermagic 6.18.0-rc1-a71+
 validate-rootfs: checks=126, nonconformites=0
-check-embedded-initramfs: OK entries=24 init=0755 busybox=yes
-Image-embedded  ee4e092d4f3b8b0a2c3ea4a32f6e6aacac754150fabbd4e11b02a371f2f3d7b5
-a71-headless.dtb d3d88bee4ed674dcebca8bbcd66661c268696c0aea567e49dc383fb78555e71c
-A71ROOT.ext4    58bad76c4f39d9a749689455d967eee7fca36a25ccf394e8fdded3e0f1afb373
-a71-sd.img      88faf633c8fda5032fb3e8d91c2c5fc9e6315f181533ab08b96451a60cd91b47
+check-embedded-initramfs: OK entries=28 init=0755 busybox=yes
+Image-embedded  c28a0da4a8271ed433633eed1d882da561cc94a5a27d9301eaa8156405bb0166
+a71-headless.dtb 7b4aa54123231d7910ed59918dacfe528f12aacf42dd4704bba79da72df487ba
+A71ROOT.ext4    0a9f25a846990912082c27a70ab319b2a172471df909f25ee5c557b713b46dcb
+a71-sd.img      a94aba7b68be6b3f6eba57f0b8594aaf9207bbdea3a7aeaf261278630d40f855
+boot-uboot-sdboot.img c2ad50d91f04b08ff9e17bc0ba60df1ccf06a2486410c139608bc5cf823b9afa
 ```
 
-Les hash `Image`/`ext4`/`SD` dépendent de l'hôte et du numéro de build
-(`#N`) ; ceux de Matt sur CachyOS seront différents. Le DTB, lui, est
-déterministe à partir du DTB noyau (`d3d88b…` ici).
+Copie prête pour l'appareil : `work/isolation/a71-sd-C7-clean-final.img`
+(même hash `a94aba7b…`). Les hash `Image`/`ext4`/`SD` dépendent de l'hôte
+et du numéro de build (`#N`) ; le DTB est déterministe (`7b4aa541…`).
 
 ### Cartes d'isolation préparées (script `tests/device/make-isolation-images.sh`)
 
