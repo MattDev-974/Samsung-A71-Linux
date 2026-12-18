@@ -38,7 +38,7 @@ inventaire déterministe avec version et dépôt d'origine.
 | Élément | Valeur |
 |---|---|
 | Release noyau | `6.18.0-rc1-a71+` (unique autorisée) |
-| Modules | 607, intégrés par `scripts/integrate-kernel-modules.sh` |
+| Modules | **581** (config `configs/a71-kernel.config`, `DRM_MSM=y`), intégrés par `scripts/integrate-kernel-modules.sh` |
 | Console locale | `tty0` (`console=tty0`) |
 | Console série | `ttyMSM0,115200n8` dans la cmdline, **non enregistrée** sur le noyau #35 ; entrée getty commentée en M5 |
 | Racine | partition ext4 étiquetée `A71ROOT` |
@@ -116,6 +116,16 @@ image Alpine (aucun paquet `shadow`) ; s'il est présent, il doit rester non
 lisible par les autres. La reconstruction D1 est reproductible : deux sorties
 indépendantes ont les mêmes chemins, contenus, liens, modes, UID/GID logiques et
 paquets.
+
+### 607 vs 581
+
+L'ancienne valeur 607 venait de la configuration pmaports ; l'image validée
+utilise `configs/a71-kernel.config`, où `CONFIG_DRM_MSM=y` (pilote écran
+intégré, donc absent des modules) et où le build produit **581** modules.
+La source de vérité est `work/kernel-build/build-summary.txt`
+(`module_count`) : `integrate-kernel-modules.sh` la vérifie, puis le rootfs
+fonctionnel, l'image ext4, l'image SD et `validate-rootfs.py` en dérivent le
+compte. Aucune constante 581/607 ne doit être réintroduite.
 
 ## Image ext4 (H2)
 
