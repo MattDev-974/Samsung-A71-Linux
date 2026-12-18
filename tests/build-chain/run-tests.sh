@@ -52,7 +52,7 @@ while [ $# -gt 0 ]; do
     shift
 done
 
-for tool in git tar make gcc python3 bison flex xxd; do
+for tool in git tar make gcc python3 bison flex xxd rsync dtc; do
     command -v "$tool" >/dev/null 2>&1 ||
         { echo "$PROG: outil absent : $tool (sudo ./build.sh --install-deps)" >&2; exit 2; }
 done
@@ -88,6 +88,10 @@ fi
 if [ "$REUSE" = 1 ]; then
     [ -d "$ROOT/src" ] && ln -s "$ROOT/src" "$REPO/src"
     [ -d "$ROOT/toolchain" ] && ln -s "$ROOT/toolchain" "$REPO/toolchain"
+    if [ -d "$ROOT/build/uboot-src" ]; then
+        mkdir -p "$REPO/build"
+        ln -s "$ROOT/build/uboot-src" "$REPO/build/uboot-src"
+    fi
 fi
 if [ -d "$ROOT/build/tools" ]; then
     mkdir -p "$REPO/build"

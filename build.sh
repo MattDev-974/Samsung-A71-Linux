@@ -62,7 +62,7 @@ REQUIRED_TOOLS=(
     bash awk sed grep tar gzip xz git make gcc g++ bison flex bc xxd cpio curl
     python3 perl file openssl sha256sum findmnt lsblk dd
     mke2fs debugfs e2fsck dumpe2fs resize2fs sfdisk blockdev depmod
-    cmake pkg-config
+    cmake pkg-config rsync dtc
 )
 missing_required() {
     local t
@@ -136,13 +136,13 @@ install_deps() {
             run_as_root apt-get install -y \
                 build-essential git bison flex bc vim-common cpio gzip xz-utils \
                 curl python3 perl file openssl e2fsprogs fdisk kmod rsync \
-                cmake pkg-config libusb-1.0-0-dev zlib1g-dev
+                cmake pkg-config libusb-1.0-0-dev zlib1g-dev device-tree-compiler
             ;;
         dnf)
             run_as_root dnf install -y \
                 gcc gcc-c++ make git bison flex bc vim-common cpio gzip xz \
                 curl python3 perl file openssl e2fsprogs util-linux kmod rsync \
-                cmake pkgconf-pkg-config libusb1-devel zlib-devel
+                cmake pkgconf-pkg-config libusb1-devel zlib-devel dtc
             ;;
         pacman)
             # Pas de -y (mise a jour partielle non supportee sur Arch) et pas de
