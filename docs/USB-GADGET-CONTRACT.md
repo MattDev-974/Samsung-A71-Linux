@@ -127,7 +127,7 @@ L'échec M2 venait de liens ConfigFS **relatifs**
 (`../functions/...`) : le gadget était partiellement créé, puis
 `a71-usb` échouait avant la liaison UDC. La référence utilise des liens
 **absolus** (`$G/functions/...`) et attend l'UDC après création. Le script
-`repo/rootfs/usr/local/sbin/a71-usb-gadget` applique désormais cette logique :
+`base/usr/local/sbin/usb-gadget.sh` applique désormais cette logique :
 liens absolus et attente UDC de 30 s après création. Aucun secret de la
 référence n'a été copié.
 

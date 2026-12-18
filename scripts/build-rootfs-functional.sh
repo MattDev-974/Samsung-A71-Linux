@@ -116,8 +116,6 @@ mval() {
     printf '%s\n' "$v"
 }
 EXPECTED_RELEASE=$(mval kernel.expected_release)
-# Config A71 (dist) : 581 modules ; pmaports en avait 607.
-EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 DIST_VERSION=$(mval distribution.version)
 MINIROOTFS_SHA=$(mval distribution.minirootfs_sha256)
 MINIROOTFS_ARCHIVE=${MINIROOTFS_ARCHIVE:-"$REPO_ROOT/work/rootfs-cache/downloads/sha256/$MINIROOTFS_SHA"}
@@ -135,6 +133,17 @@ mkdir -p "$APK_CACHE" || die_code "$EXIT_OUTPUT" "cache APK impossible"
 [ -d "$ROOTFS_IN" ] || die_code "$EXIT_INPUT" "rootfs d'entree absent"
 [ -L "$ROOTFS_IN" ] && die_code "$EXIT_INPUT" "rootfs d'entree est un lien symbolique"
 ROOTFS_IN=$(cd "$ROOTFS_IN" && pwd -P)
+# Nombre de modules attendu : source de verite = le rootfs d'entree
+# (rootfs-with-modules), lui-meme verifie contre build-summary.txt du noyau.
+# Aucune constante 581/607 en dur. Le 607 historique venait de pmaports ;
+# la config DRM_MSM=y validee en produit 581.
+EXPECTED_MODULES=$(find "$ROOTFS_IN/lib/modules/$EXPECTED_RELEASE" -name '*.ko' 2>/dev/null | wc -l | tr -d ' ')
+[ "$EXPECTED_MODULES" -gt 0 ] ||
+    die_code "$EXIT_INPUT" "aucun module .ko dans $ROOTFS_IN/lib/modules/$EXPECTED_RELEASE"
+if [ -n "${A71_EXPECTED_MODULES:-}" ] &&
+    [ "$A71_EXPECTED_MODULES" != "$EXPECTED_MODULES" ]; then
+    die_code "$EXIT_INPUT" "module_count source ($EXPECTED_MODULES) != A71_EXPECTED_MODULES ($A71_EXPECTED_MODULES)"
+fi
 [ -d "$APK_ROOT/sbin" ] || die_code "$EXIT_INPUT" "minirootfs apk absent"
 APK_ROOT=$(cd "$APK_ROOT" && pwd -P)
 LOADER="$APK_ROOT/lib/ld-musl-x86_64.so.1"
@@ -173,6 +182,14 @@ python3 "$MODE_HELPER" fingerprint --root "$ROOTFS_IN" --output "$SOURCE_BEFORE"
     die_code "$EXIT_INPUT" "empreinte du rootfs source impossible"
 
 cp -a "$ROOTFS_IN/." "$WORK/" || die_code "$EXIT_OUTPUT" "copie impossible"
+# Couche A71 commune (base/) : services OpenRC, gadget USB, console, profils,
+# securetty, a71-system. Elle arrive AVANT les reglages specifiques du rootfs
+# pour que les fichiers ecrits plus bas (inittab, interfaces, sshd_config...)
+# gardent la priorite. Sans elle, l'image n'a ni USB, ni reseau, ni ttyACM0.
+if [ -d "$REPO_ROOT/base" ]; then
+    cp -a "$REPO_ROOT/base/." "$WORK/" ||
+        die_code "$EXIT_FINAL" "surcouche base impossible"
+fi
 # les rapports de l'etape precedente ne font pas partie du rootfs
 rm -rf "${WORK:?}/reports"
 mkdir -p "$REPORTS"
@@ -299,7 +316,7 @@ done
 [ -e "$WORK/etc/init.d/sshd" ] && ln -sfn /etc/init.d/sshd "$WORK/etc/runlevels/default/sshd"
 [ -e "$WORK/etc/init.d/chronyd" ] && ln -sfn /etc/init.d/chronyd "$WORK/etc/runlevels/default/chronyd"
 [ -e "$WORK/etc/init.d/syslog" ] && ln -sfn /etc/init.d/syslog "$WORK/etc/runlevels/boot/syslog"
-for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock a71-console; do
+for svc in a71-usb a71-net a71-route a71-clock a71-console; do
     [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/default/$svc"
 done
 mkdir -p "$WORK/root/.ssh"
@@ -359,9 +376,15 @@ if [ -d "$REPO_ROOT/rootfs" ]; then
 fi
 mkdir -p "$WORK/root/.ssh"
 chmod 0700 "$WORK/root/.ssh"
-for svc in a71-usb a71-net a71-ssh-keys a71-bootlog a71-clock a71-console; do
+for svc in a71-usb a71-net a71-route a71-clock a71-console; do
     [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/default/$svc"
 done
+
+{
+    printf 'module_release=%s\n' "$EXPECTED_RELEASE"
+    printf 'module_count=%s\n' "$EXPECTED_MODULES"
+    printf 'source=rootfs_with_modules\n'
+} >"$REPORTS/module-count.txt" || die_code "$EXIT_FINAL" "rapport module-count impossible"
 
 # Base de modes : archive minirootfs verifiee + metadonnees tar des .apk
 # signes conserves dans le cache. Aucun mode n'est deduit de l'hote.

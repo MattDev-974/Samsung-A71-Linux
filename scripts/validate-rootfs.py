@@ -366,7 +366,7 @@ def check_packages(root, report):
     report.check(set(repos) == expected, "apk_repositories_v322")
 
 
-def check_modules(root, release, report):
+def check_modules(root, release, report, expected_modules=None, source=""):
     modules_root = os.path.join(root, "lib/modules")
     try:
         entries = [e for e in os.listdir(modules_root)
@@ -385,7 +385,11 @@ def check_modules(root, release, report):
                     kos.append(os.path.join(base, name))
                 elif name.endswith((".ko.gz", ".ko.xz", ".ko.zst")):
                     compressed += 1
-    report.check(len(kos) == 607, "module_count", "%d attendus" % 607)
+    if expected_modules is None:
+        report.fail("module_count_source", "aucune source de verite")
+        expected_modules = len(kos)
+    report.check(len(kos) == expected_modules, "module_count",
+                 "%d attendus (%s)" % (expected_modules, source or "source inconnue"))
     report.check(compressed == 0, "module_compression", "aucun module compresse")
     for name in ("modules.dep", "modules.dep.bin", "modules.alias", "modules.alias.bin",
                  "modules.softdep", "modules.symbols", "modules.symbols.bin"):
@@ -396,7 +400,8 @@ def check_modules(root, release, report):
         dep_lines = [line for line in open(dep, encoding="utf-8", errors="replace") if line.strip()]
     except OSError:
         dep_lines = []
-    report.check(len(dep_lines) == 607, "modules_dep_count", "%d lignes" % len(dep_lines))
+    report.check(len(dep_lines) == expected_modules, "modules_dep_count",
+                 "%d lignes (attendu %d)" % (len(dep_lines), expected_modules))
 
     legacy = []
     for base, _dirs, files in os.walk(root):
@@ -406,6 +411,27 @@ def check_modules(root, release, report):
             if name.endswith(".ko"):
                 legacy.append(os.path.relpath(os.path.join(base, name), root))
     report.check(not legacy, "no_legacy_modules", "%d hors release" % len(legacy))
+
+
+def read_expected_modules(root, kernel_build):
+    """Lit module_count depuis build-summary.txt ou reports/module-count.txt."""
+    candidates = []
+    if kernel_build:
+        candidates.append((os.path.join(kernel_build, "build-summary.txt"), "build-summary"))
+    candidates.append((os.path.join(root, "reports", "module-count.txt"), "rootfs-report"))
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    candidates.append((os.path.join(repo_root, "work", "kernel-build", "build-summary.txt"),
+                       "work/kernel-build/build-summary"))
+    for path, source in candidates:
+        try:
+            for line in open(path, encoding="utf-8", errors="replace"):
+                if line.startswith("module_count="):
+                    value = line.split("=", 1)[1].strip()
+                    if value.isdigit() and int(value) > 0:
+                        return int(value), "%s:%s" % (source, path)
+        except OSError:
+            continue
+    return None, ""
 
 
 def check_openrc(root, report):
@@ -546,39 +572,42 @@ def check_m1(root, report):
         path = os.path.join(root, rel.lstrip("/"))
         return os.path.isfile(path) and os.access(path, os.X_OK)
 
-    for rel in ("/usr/local/sbin/a71-usb-gadget", "/etc/init.d/a71-usb",
-                "/etc/init.d/a71-net", "/etc/init.d/a71-ssh-keys",
-                "/etc/init.d/a71-bootlog"):
+    services = ("a71-usb", "a71-net", "a71-clock", "a71-route", "a71-console")
+    for rel in ["/usr/local/sbin/usb-gadget.sh"] + ["/etc/init.d/" + svc for svc in services]:
         report.check(is_exec(rel), "m1_exec_%s" % rel.strip("/").replace("/", "_"))
 
     usb = read("/etc/init.d/a71-usb")
     net = read("/etc/init.d/a71-net")
-    gadget = read("/usr/local/sbin/a71-usb-gadget")
-    bootlog = read("/etc/init.d/a71-bootlog")
-    report.check("need localmount" in usb and "before a71-net" in usb,
+    route = read("/etc/init.d/a71-route")
+    console = read("/etc/init.d/a71-console")
+    gadget = read("/usr/local/sbin/usb-gadget.sh")
+    report.check("need localmount" in usb and "before sshd" in usb,
                  "a71_usb_dependencies")
     report.check(re.search(r"^\s*provide\s+net\b", usb, re.M) is None,
                  "a71_usb_no_provide_net")
     report.check("need a71-usb" in net and "provide net" in net and "before sshd" in net,
                  "a71_net_dependencies")
-    report.check("A71_ECM_GW=10.71.0.1" in net and "A71_RNDIS_GW=172.16.42.2" in net and
-                 "172.16.42.127" not in net and "via $A71_ECM_GW dev usb1" in net,
-                 "a71_net_static_gateway")
+
     def has_ip(text, ip):
         return re.search(r"(?<![0-9.])%s(?![0-9.])" % re.escape(ip), text) is not None
-    report.check(all(has_ip(net, ip) for ip in (
-        "172.16.42.1", "10.71.0.2", "10.71.0.1",
-        "172.16.42.100", "172.16.42.150")), "a71_net_ipv4")
+    # Reseau valide le 2026-12-17 : usb0 172.16.42.1, usb1 172.16.43.1.
+    # L'ancien plan ECM 10.71.0.1/172.16.42.127 n'est plus celui du rootfs.
+    report.check(all(has_ip(net, ip) for ip in ("172.16.42.1", "172.16.43.1")) and
+                 "dhcp-range" in net and "dhcp-option" in net,
+                 "a71_net_ipv4")
     report.check("port=0" in net and "dnsmasq" in net, "a71_net_dhcp_local_only")
+    report.check("ip route replace default" in route and "/run/dnsmasq.leases" in route,
+                 "a71_route_dynamic")
+    report.check("getty" in console and "ttyGS0" in console and "sh -i" not in console,
+                 "a71_console_login")
     report.check("set -eu" in gadget and "start)" in gadget and "stop)" in gadget and
-                 "status)" in gadget, "a71_gadget_start_stop_status")
+                 "usage:" in gadget, "a71_gadget_start_stop_status")
     report.check("0x1d6b" in gadget and "0x0104" in gadget, "a71_gadget_vid_pid")
     report.check("rndis" in gadget and "ecm" in gadget, "a71_gadget_rndis_ecm")
-    report.check("/sys/class/udc" in gadget and "a600000.usb" in gadget,
+    # Le nom d'UDC n'est pas code en dur : le script scanne /sys/class/udc.
+    report.check("/sys/class/udc" in gadget and "a600000.usb" not in gadget,
                  "a71_gadget_udc_policy")
-    report.check("blacklist ipv6" in read("/etc/modprobe.d/a71-historical-kernel.conf") and
-                 "install ipv6 /bin/false" in read("/etc/modprobe.d/a71-historical-kernel.conf"),
-                 "ipv6_module_blacklist")
+    # IPv6 est =y (CONFIG_IPV6=y) et il n'existe pas de ipv6.ko a blacklister.
     explicit = []
     for base, dirs, files in os.walk(root):
         dirs[:] = [d for d in dirs if d not in ("reports", "lib", "usr/lib", "bin", "sbin", "var")]
@@ -596,11 +625,12 @@ def check_m1(root, report):
             if re.search(r"(modprobe|insmod|kmod)\s+ipv6\b", text):
                 explicit.append(os.path.relpath(path, root))
     report.check(not explicit, "no_explicit_ipv6_load", "%d fichier(s)" % len(explicit))
-    report.check("early" in bootlog and "late-60" in bootlog and "late-90" in bootlog and
-                 "/sys/class/udc" in bootlog and "/sys/class/net" in bootlog and
-                 "usb_gadget/a71" in bootlog and "rc-status" in bootlog and
-                 "dmesg" in bootlog and "authorized_keys" in bootlog,
-                 "a71_bootlog_diagnostics")
+
+    rescue = read("/etc/local.d/10-a71-rescue.start")
+    report.check(is_exec("/etc/local.d/10-a71-rescue.start"), "a71_rescue_present")
+    report.check("sshd" in rescue and "a71-system" in rescue and
+                 "/sys/class/net/usb0" in rescue, "a71_rescue_diagnostics")
+
     report.check(os.path.isdir(os.path.join(root, "root/.ssh")) and
                  stat.S_IMODE(os.lstat(os.path.join(root, "root/.ssh")).st_mode) == 0o700,
                  "root_ssh_dir_0700")
@@ -630,10 +660,10 @@ def check_m1(root, report):
                          "authorized_key_not_historical")
     report.check(os.path.isfile(os.path.join(root, "etc/resolv.conf")),
                  "resolv_conf_present")
-    # Liens de runlevels
     for level, svc in (("default", "a71-usb"), ("default", "a71-net"),
-                       ("default", "a71-ssh-keys"), ("default", "a71-bootlog"),
-                       ("default", "sshd"), ("boot", "syslog")):
+                       ("default", "a71-clock"), ("default", "a71-route"),
+                       ("default", "a71-console"), ("default", "sshd"),
+                       ("boot", "syslog")):
         link = os.path.join(root, "etc/runlevels", level, svc)
         good = os.path.islink(link) and os.readlink(link) == "/etc/init.d/" + svc
         report.check(good, "runlevel_%s_%s" % (level, svc))
@@ -791,6 +821,8 @@ def main(argv):
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--ownership-manifest", required=True)
     parser.add_argument("--report", required=True)
+    parser.add_argument("--kernel-build", default=None,
+                        help="sortie de kernel-build.sh (build-summary.txt)")
     parser.add_argument("--policy", default=os.path.join(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
         "configs", "rootfs-mode-policy.txt"))
@@ -826,7 +858,8 @@ def main(argv):
     check_basic_files(root, sections, report)
     check_init_contract(root, report)
     check_packages(root, report)
-    check_modules(root, release, report)
+    expected_modules, module_source = read_expected_modules(root, args.kernel_build)
+    check_modules(root, release, report, expected_modules, module_source)
     check_openrc(root, report)
     check_ssh_and_accounts(root, report)
     check_private_keys(root, report)

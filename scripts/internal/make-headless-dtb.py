@@ -92,7 +92,10 @@ def transform(dts: str) -> str:
     phys = re.search(r"phys = <(0x[0-9a-f]+) 0x[0-9a-f]+ 0x00>;", block)
     if phys:
         block = block.replace(phys.group(0), f"phys = <{phys.group(1)}>;")
-    block = re.sub(r'phy-names = "usb2-phy", "usb3-phy";', 'phy-names = "usb2-phy";', block)
+    # dtc peut rendre la liste comme "usb2-phy", "usb3-phy" ou avec le
+    # separateur NUL "usb2-phy\0usb3-phy" selon l'arbre source.
+    block = re.sub(r'phy-names = "usb2-phy(?:", "|\\0)usb3-phy";',
+                   'phy-names = "usb2-phy";', block)
     block = re.sub(r'dr_mode = "otg";', 'dr_mode = "peripheral";', block)
     block = re.sub(r"\n\s*usb-role-switch;", "", block)
     dts = dts[: usb_match.start(1)] + block + dts[usb_match.end(1) :]

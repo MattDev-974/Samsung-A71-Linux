@@ -212,7 +212,6 @@ if [ -n "$ONLY" ] && [ "$SKIP_EXPLICIT" = 0 ]; then
     SKIP_EXISTING=0
 fi
 export SOURCE_DATE_EPOCH=$EPOCH
-export A71_EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
 export PATH="$REPO_ROOT/build/tools/host/localbin:$REPO_ROOT/build/tools/host/sbin:$REPO_ROOT/build/tools/host/usr/sbin:$PATH"
 export LD_LIBRARY_PATH="$REPO_ROOT/build/tools/host/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"
 
@@ -476,7 +475,13 @@ step_base() {
 step_modules() {
     local extra=()
     [ "$FORCE" = 1 ] && extra+=(--force)
-    local depmod
+    local depmod summary count
+    summary="$KERNEL_BUILD/build-summary.txt"
+    count=$(sed -n 's/^module_count=//p' "$summary" 2>/dev/null | head -n 1)
+    [ -n "$count" ] ||
+        die_code "$EXIT_STEP" "module_count absent de $summary"
+    export A71_EXPECTED_MODULES=$count
+    say "module_count source (build-summary) : $count"
     depmod=$(command -v depmod 2>/dev/null || echo "$REPO_ROOT/build/tools/host/localbin/depmod")
     run "$REPO_ROOT/scripts/integrate-kernel-modules.sh" \
         --manifest "$REPO_ROOT/manifest.yaml" \
@@ -501,9 +506,13 @@ step_rootfs() {
 
 step_initramfs() {
     local extra=()
-    [ "$FORCE" = 1 ] && extra+=(--force)
+    if [ "$FORCE" = 1 ]; then
+        extra+=(--force)
+        rm -rf "$INITRAMFS_DIR.pre-f1"
+    fi
     run "$REPO_ROOT/scripts/build-initramfs.sh" \
         --rootfs "$ROOTFS_FUNC" \
+        --kernel-build "$KERNEL_BUILD" \
         --kernel-config "$KERNEL_BUILD/kbuild/.config" \
         --kernel-release 6.18.0-rc1-a71+ \
         --output "$INITRAMFS_DIR" \

@@ -26,7 +26,7 @@ CARD_REF=30979129344
 START_LBA=2048
 DISK_ID=0xa71a71a7
 MARGIN_MIN=$((512 * 1024 * 1024))
-EXPECTED_MODULES=${A71_EXPECTED_MODULES:-581}
+EXPECTED_MODULES=${A71_EXPECTED_MODULES:-}
 
 say() { printf '%s: %s\n' "$PROG" "$*" >&2; }
 usage_error() { say "$1"; printf 'Utilise --help.\n' >&2; exit "$EXIT_USAGE"; }
@@ -76,6 +76,16 @@ for tool in sfdisk dd sha256sum e2fsck dumpe2fs debugfs truncate; do
     command -v "$tool" >/dev/null 2>&1 || die_code "$EXIT_INPUT" "outil absent : $tool"
 done
 ROOTFS_IMG=$(realpath -e -- "$ROOTFS_IMG") || die_code "$EXIT_INPUT" "image inaccessible"
+
+# Deduire le nombre de modules de l'image ext4 si build.sh ne l'a pas exporte.
+if [ -z "$EXPECTED_MODULES" ]; then
+    _mod_tmp=$(mktemp -d) || die_code "$EXIT_INPUT" "temporaire modules impossible"
+    debugfs -R "rdump /lib/modules/6.18.0-rc1-a71+ $_mod_tmp" "$ROOTFS_IMG" >/dev/null 2>&1 || true
+    EXPECTED_MODULES=$(find "$_mod_tmp" -name '*.ko' | wc -l | tr -d ' ')
+    rm -rf "$_mod_tmp"
+fi
+[ "$EXPECTED_MODULES" -gt 0 ] ||
+    die_code "$EXIT_INPUT" "module_count introuvable dans $ROOTFS_IMG"
 
 ROOT_SIZE=$(stat -c '%s' "$ROOTFS_IMG")
 [ $((ROOT_SIZE % 512)) -eq 0 ] || die_code "$EXIT_INPUT" "taille rootfs non multiple de 512"

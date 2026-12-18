@@ -59,17 +59,17 @@ l 0777 0 0 /etc/localtime lien vers /usr/share/zoneinfo/UTC, mode de lien standa
 
 # --- contrat de demarrage historique --------------------------------------
 l 0777 0 0 /init lien symbolique exact vers /sbin/init, contrat switch_root /newroot /init
-d 0755 0 0 /etc/modprobe.d repertoire modprobe projet
-f 0644 0 0 /etc/modprobe.d/a71-historical-kernel.conf blacklist ipv6 module-only, noyau #35 built-in
+# Les cles hote sont generees par etc/local.d/firstboot.start ; les diagnostics
+# par 10-a71-rescue.start et /sbin/a71-system. Il n'existe ni a71-ssh-keys ni
+# a71-bootlog dans base/ : ne pas recreer de fichiers fantomes.
+# IPv6 est =y (CONFIG_IPV6=y) : il n'y a pas de ipv6.ko a blacklister.
+# Le seul script gadget est usb-gadget.sh (pas de a71-usb-gadget).
 f 0755 0 0 /etc/init.d/a71-usb service OpenRC gadget ConfigFS projet
 f 0755 0 0 /etc/init.d/a71-net service OpenRC IPv4/DHCP projet
 f 0755 0 0 /etc/init.d/a71-route service OpenRC route par defaut
 f 0755 0 0 /etc/init.d/a71-clock service OpenRC horloge/NTP
-f 0755 0 0 /etc/init.d/a71-console service OpenRC shell USB ACM ttyGS0
-f 0755 0 0 /etc/init.d/a71-ssh-keys service OpenRC cles hote avant sshd
-f 0755 0 0 /etc/init.d/a71-bootlog service OpenRC diagnostics early/late
+f 0755 0 0 /etc/init.d/a71-console service OpenRC getty/login USB ACM ttyGS0
 f 0755 0 0 /usr/local/sbin/usb-gadget.sh script gadget ConfigFS RNDIS+ECM+ACM
-f 0755 0 0 /usr/local/sbin/a71-usb-gadget script gadget ConfigFS projet
 f 0755 0 0 /sbin/a71-system selecteur de mode / fallback RAM
 f 0755 0 0 /etc/local.d/10-a71-rescue.start filet de securite sshd
 d 0700 0 0 /root/.ssh repertoire SSH root, aucune cle preinstallee

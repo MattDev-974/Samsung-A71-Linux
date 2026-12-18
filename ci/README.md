@@ -30,7 +30,8 @@ Contrôles exécutés par le workflow de référence :
 - compilation de Heimdall depuis les sources épinglées + patchs ;
 - build depuis un clone vierge (`clean-clone-build.sh --quick`) ;
 - base Alpine x86_64 reproductible et base arm64 via QEMU ;
-- job `build-chain` manuel/nocturne : étapes 1 à 9 sur un `work/` vierge
-  (`tests/build-chain/run-tests.sh`) ;
+- job `build-chain` manuel/nocturne : étapes 1 à 17 sur un `work/` vierge,
+  avec validation E1 du rootfs et vérification de l'image SD sur loop
+  (`tests/build-chain/run-tests.sh --with-loop`) ;
 - job `full-build` manuel/nocturne avec artefacts, `SHA256SUMS` et
   `BUILDINFO.txt`.
