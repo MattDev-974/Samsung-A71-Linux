@@ -108,6 +108,8 @@ fi
 if [ -d "$ROOT/build/tools" ]; then
     mkdir -p "$REPO/build"
     cp -a "$ROOT/build/tools" "$REPO/build/tools"
+    # Le test doit recompiler Heimdall : ne pas heriter du binaire local.
+    rm -rf "$REPO/build/tools/heimdall"
 fi
 
 # Verite : aucun work/ ni out/ copie.
