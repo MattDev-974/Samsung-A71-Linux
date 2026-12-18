@@ -548,11 +548,28 @@ step_initramfs() {
 }
 
 step_image() {
-    run_env "A71_MODULES=0 A71_INITRAMFS_DIR=$INITRAMFS_DIR" \
+    # CONFIG_INITRAMFS_SOURCE exige la RACINE du rootfs initramfs, pas le
+    # repertoire de publication de build-initramfs.sh. Ce dernier contient
+    # build-a/, build-b/, initramfs-*.img et les rapports : l'utiliser comme
+    # source produit un initramfs sans /init (regression 2026-12-18).
+    local initrd_root="$INITRAMFS_DIR/build-a"
+    if [ "$DRY_RUN" != 1 ]; then
+        [ -d "$initrd_root" ] ||
+            die_code "$EXIT_STEP" "initramfs staging absent : $initrd_root (etape initramfs)"
+        if [ ! -f "$initrd_root/init" ] || [ ! -f "$initrd_root/bin/busybox" ]; then
+            die_code "$EXIT_STEP" "initramfs staging incomplet : $initrd_root"
+        fi
+    fi
+    run_env "A71_MODULES=0 A71_INITRAMFS_DIR=$initrd_root" \
         "$REPO_ROOT/scripts/build-kernel.sh"
     if [ "$DRY_RUN" != 1 ]; then
         cp -f "$REPO_ROOT/out/Image" "$REPO_ROOT/out/Image-embedded" ||
             die_code "$EXIT_STEP" "copie out/Image -> out/Image-embedded impossible"
+        # Controle a posteriori du binaire livre : l'initramfs integre doit
+        # contenir /init et BusyBox, jamais les repertoires de build.
+        run python3 "$REPO_ROOT/scripts/check-embedded-initramfs.py" \
+            --image "$REPO_ROOT/out/Image-embedded" \
+            --staging "$initrd_root"
     fi
 }
 

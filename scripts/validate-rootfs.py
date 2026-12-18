@@ -438,8 +438,9 @@ def check_openrc(root, report):
     openrc = os.path.join(root, "sbin/openrc")
     report.check(os.path.exists(openrc) and os.access(openrc, os.X_OK), "openrc_binary")
     expected = {
-        "sysinit": ("devfs", "procfs", "sysfs", "mdev"),
-        "default": ("local", "sshd", "chronyd"),
+        "sysinit": ("devfs", "dmesg", "hwdrivers", "mdev", "procfs", "sysfs"),
+        "boot": ("bootmisc", "hostname", "modules", "sysctl", "swap", "syslog"),
+        "default": ("local", "sshd", "chronyd", "crond"),
     }
     for level, services in expected.items():
         for service in services:
@@ -450,6 +451,70 @@ def check_openrc(root, report):
                 if target.startswith("/") and ".." not in target.split("/"):
                     good = os.path.exists(os.path.join(root, target.lstrip("/")))
             report.check(good, "runlevel_%s_%s" % (level, service))
+
+
+# Commandes utilisees par /sbin/init, OpenRC, inittab et les services A71.
+# `apk --no-scripts` supprime les liens d'applets BusyBox au profit du paquet
+# seul : sans ce controle, un rootfs sans mkdir/cat/awk/grep demarre puis
+# echoue avant le gadget USB (regression 2026-12-18).
+CORE_COMMANDS = (
+    "sh", "mount", "umount", "mkdir", "mknod", "cat", "echo", "printf",
+    "sleep", "ln", "rm", "cp", "mv", "ls", "dmesg", "grep", "awk", "sed",
+    "tr", "cut", "basename", "dirname", "find", "sort", "head", "tail",
+    "wc", "chmod", "kill", "pidof", "ps", "hostname", "mdev", "modprobe",
+    "blkid", "switch_root", "ip",
+)
+
+
+def command_available(root, name):
+    for sub in ("bin", "sbin", "usr/bin", "usr/sbin"):
+        rel = "/%s/%s" % (sub, name)
+        if not os.path.lexists(os.path.join(root, rel.lstrip("/"))):
+            continue
+        path, info = resolve_inside(root, rel)
+        if path is None:
+            continue
+        if stat.S_ISREG(info.st_mode) and (info.st_mode & 0o111):
+            return True
+    return False
+
+
+def check_core_commands(root, report):
+    missing = [name for name in CORE_COMMANDS if not command_available(root, name)]
+    report.check(not missing, "core_commands_present",
+                 "manquants : %s" % " ".join(missing) if missing
+                 else "%d commandes" % len(CORE_COMMANDS))
+
+
+def check_busybox_links(root, report):
+    """Compare l'ensemble des applets a la reference scripts/data.
+
+    `apk --no-scripts` supprime les liens du paquet BusyBox precedent ; la
+    reference liste les 518 chemins attendus (480 liens busybox + 2 autres
+    liens + 36 fichiers fournis par d'autres paquets sur la baseline).
+    """
+    reference = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                             "data", "busybox-links.txt")
+    missing = []
+    count = 0
+    try:
+        fh = open(reference, encoding="utf-8")
+    except OSError:
+        report.fail("busybox_links_reference", "reference absente")
+        return
+    with fh:
+        for line in fh:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            name = line.split("\t", 1)[0]
+            rel = name[2:] if name.startswith("./") else name
+            count += 1
+            if not os.path.lexists(os.path.join(root, rel)):
+                missing.append(rel)
+    report.check(not missing, "busybox_links_reference",
+                 "manquants : %s" % " ".join(missing[:10]) if missing
+                 else "%d chemins" % count)
 
 
 def parse_sshd(path):
@@ -861,6 +926,8 @@ def main(argv):
     expected_modules, module_source = read_expected_modules(root, args.kernel_build)
     check_modules(root, release, report, expected_modules, module_source)
     check_openrc(root, report)
+    check_core_commands(root, report)
+    check_busybox_links(root, report)
     check_ssh_and_accounts(root, report)
     check_private_keys(root, report)
     check_firstboot(root, report)

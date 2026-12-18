@@ -448,3 +448,106 @@ a71-sd.img            0e7167021e009ccdf104f784e7eaaf22dd8dd693be541abb1bff909972
 La vérification loop locale reste ignorée (pas de root/sudo) ; le job CI
 `installer-e2e` passe. Le job CI `uboot-openssl4` (conteneur Arch) est écrit
 dans `ci/github-actions.yml` mais pas encore dans `.github/`.
+
+## 2026-12-18 — Régression « U-Boot s'allume puis plus rien »
+
+Signalement : carte écrite depuis un clone vierge `3576769` (17/17 OK),
+`ext4load` puis plus de gadget, plus de `ttyACM0`, plus de fastboot. Une
+carte baseline démarre normalement.
+
+### Cause n°1 (bloquante) — initramfs intégré sans `/init`
+
+`build.sh` passait `A71_INITRAMFS_DIR=$INITRAMFS_DIR`, c'est-à-dire le
+répertoire de **publication** de `build-initramfs.sh` :
+
+```text
+build/initramfs-root/
+  build-a/  build-b/  initramfs-a.img  initramfs-b.img
+  initramfs-summary.txt  reproducibility.txt  rootfs-validation.out
+```
+
+Or `CONFIG_INITRAMFS_SOURCE` attend la **racine** de l'initramfs
+(`build/initramfs-root/build-a`). Le noyau a donc embarqué les répertoires de
+build, sans `/init` :
+
+```text
+$ python3 scripts/check-embedded-initramfs.py --image out/Image-embedded
+FAIL absent : init
+FAIL absent : bin/busybox
+FAIL entree de build publiee : build-a
+...
+```
+
+Après correction (`build-a`), le même contrôle donne :
+
+```text
+check-embedded-initramfs: OK offset=21753668 entries=24 init=0755 busybox=yes \
+  compare=build/initramfs-root/build-a
+```
+
+### Cause n°2 — rootfs sans liens BusyBox ni runlevels après `apk --no-scripts`
+
+`apk add/upgrade --no-scripts` ne lance ni le post-install BusyBox
+(`busybox --install`) ni celui d'OpenRC. Le rootfs du build propre avait donc
+223 liens d'applets en moins et 8 runlevels en moins par rapport à la
+baseline :
+
+```text
+sysinit : dmesg, hwdrivers manquants
+boot    : bootmisc, hostname, modules, sysctl, swap manquants
+default : crond manquant
+```
+
+`build-rootfs-functional.sh` restaure maintenant explicitement les liens de
+`scripts/data/busybox-links.txt` et la liste de runlevels de référence.
+Comparaison après correction : **480 liens BusyBox = baseline**, runlevels
+identiques. `validate-rootfs` : `checks=125, nonconformites=0` (contre 8
+non-conformités avant).
+
+### Correctifs et garde-fous
+
+- `build.sh` : `A71_INITRAMFS_DIR=$INITRAMFS_DIR/build-a` + contrôle du
+  staging ; `scripts/check-embedded-initramfs.py` vérifie le binaire livré.
+- `scripts/build-kernel.sh` : refuse un `out/Image` dont l'initramfs intégré
+  ne contient pas `/init`, `bin/busybox`, `lib/ld-musl-aarch64.so.1`, ou qui
+  contient `build-a/`, `build-b/`, `initramfs-*.img`.
+- `scripts/build-rootfs-functional.sh` : restauration des applets et
+  runlevels, suppression des `*.apk-new` non fusionnés.
+- `scripts/validate-rootfs.py` : référence de runlevels complète + 37
+  commandes de base (dont `mkdir`, `cat`, `awk`, `grep`).
+- `tests/build-chain/run-tests.sh` : contrôle de l'initramfs intégré après
+  l'étape image.
+
+### Clean clone 1-17 après correction (non testé appareil)
+
+Arbre `--from-worktree` vierge de `work/`, `out/`, `build/`, `src/`,
+`toolchain/` ; `run-tests.sh --with-loop` :
+
+```text
+run-tests: OK - 1..17, 581 modules, vermagic 6.18.0-rc1-a71+
+validate-rootfs: checks=126, nonconformites=0
+check-embedded-initramfs: OK entries=24 init=0755 busybox=yes
+Image-embedded  ee4e092d4f3b8b0a2c3ea4a32f6e6aacac754150fabbd4e11b02a371f2f3d7b5
+a71-headless.dtb d3d88bee4ed674dcebca8bbcd66661c268696c0aea567e49dc383fb78555e71c
+A71ROOT.ext4    58bad76c4f39d9a749689455d967eee7fca36a25ccf394e8fdded3e0f1afb373
+a71-sd.img      88faf633c8fda5032fb3e8d91c2c5fc9e6315f181533ab08b96451a60cd91b47
+```
+
+Les hash `Image`/`ext4`/`SD` dépendent de l'hôte et du numéro de build
+(`#N`) ; ceux de Matt sur CachyOS seront différents. Le DTB, lui, est
+déterministe à partir du DTB noyau (`d3d88b…` ici).
+
+### Cartes d'isolation préparées (script `tests/device/make-isolation-images.sh`)
+
+```text
+A : rootfs propre + noyau baseline
+    A71ROOT-A.ext4  cddde0649e33cd592326c28b763657e1a03e66fe88bfa9e7dcb9a16d20f02dcc
+    a71-sd-A.img    b1875671e6ac86a2fb04b6da0f4b2b898059b64c454c1be36242fd71df45fb4d
+B : rootfs baseline + noyau propre
+    A71ROOT-B.ext4  4035e2b02db0ad2789bcf13166ca94a86caafe80ed56c264db7a50f65c5833fc
+    a71-sd-B.img    ba130db13eb6cca17cc58f7170969a749c606eda72f7e4b8ff09f0db091fd19b
+```
+
+A et B remplacent uniquement `/boot/Image-embedded` et `/boot/a71-headless.dtb`
+(vérifié par relecture `debugfs` et `cmp`). Aucune carte n'a encore été
+démarrée avec ces deux images.

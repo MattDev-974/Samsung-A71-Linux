@@ -156,6 +156,10 @@ VALIDATION="$REPO/work/reports/rootfs-validation.txt"
 
 # Etapes 10 a 17 : initramfs, image, dtb, uboot, heimdall, finalize, ext4, sd.
 ./build.sh --from initramfs
+python3 "$REPO/scripts/check-embedded-initramfs.py" \
+    --image "$REPO/out/Image-embedded" \
+    --staging "$REPO/build/initramfs-root/build-a" >/dev/null ||
+    { echo "$PROG: initramfs integre invalide dans out/Image-embedded" >&2; exit 1; }
 [ -f "$REPO/out/uboot/sdboot/boot-uboot-sdboot.img" ] ||
     { echo "$PROG: image U-Boot absente" >&2; exit 1; }
 python3 "$REPO/scripts/check-uboot-image.py" \

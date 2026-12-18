@@ -55,6 +55,8 @@ Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit
 | Mémoire `safe`/`sdboot` en deux banques (`0x80000000` + 2 Gio, `0x100000000` + ~3,95 Gio) | ne pas fusionner |
 | `uboot/patches/0001` (DWC3) et `0002` (pinctrl `sdc2_data`) | `oem console` et SD |
 | `uboot/patches/0003` (OpenSSL 4, outils hôte uniquement) | ne change pas `u-boot.bin` ; Evite les références `ENGINE_*` supprimées |
+| `CONFIG_INITRAMFS_SOURCE` pointe sur `build/initramfs-root/build-a`, jamais sur le répertoire de publication | sinon l'image n'a pas `/init` et le noyau ne démarre pas (régression 2026-12-18) ; contrôlé par `scripts/check-embedded-initramfs.py` |
+| Le rootfs restaure les liens BusyBox et les runlevels après `apk --no-scripts` | sinon commandes de base et services manquent (même régression) |
 | `uboot/env/a71-sdboot.env` : `mmc 2:1`, `ext4load`, repli fastboot | couplé à la table de partition |
 | Scripts overlay en `0755` (`configs/rootfs-mode-policy.txt`) | gadget USB muet sinon (D-032) |
 | Commits pinnés de `manifest.yaml` | reproductibilité |
@@ -65,7 +67,10 @@ Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit
 bash tests/hardening/run-tests.sh       # 28 tests
 bash tests/uboot/run-tests.sh           # 15 tests (+ skip si images absentes)
 bash tests/installer-e2e/run-tests.sh   # loop + root/sudo, sinon skip
-./tests/build-chain/run-tests.sh        # etapes 1-9, work/ vierge (CI manuel)
+./tests/build-chain/run-tests.sh        # etapes 1-17, work/ vierge (CI manuel)
+python3 scripts/check-embedded-initramfs.py --image out/Image-embedded \
+    --staging build/initramfs-root/build-a
+./tests/device/make-isolation-images.sh --help   # cartes A/B noyau vs rootfs
 ./scripts/check-no-blobs.sh
 ./scripts/repro-check.sh                # dtb/base identiques, ext4/SD diffèrent
 ```

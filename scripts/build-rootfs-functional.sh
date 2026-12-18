@@ -306,18 +306,45 @@ rc-update add sshd default 2>/dev/null || true
 EOF
 chmod 755 "$WORK/etc/local.d/firstboot.start"
 printf 'rc_verbose=yes\n' >"$WORK/etc/conf.d/local"
-# shellcheck disable=SC2015 # garde/fail volontaire : A && B || C
-[ -e "$WORK/etc/init.d/local" ] &&
-    ln -sfn /etc/init.d/local "$WORK/etc/runlevels/default/local" 2>/dev/null || true
 
-for svc in devfs procfs sysfs mdev; do
-    [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/sysinit/$svc"
+# `apk --no-scripts` ne lance ni le post-install de BusyBox (liens d'applets)
+# ni celui d'OpenRC (runlevels). apk remplace les paquets mais laisse donc le
+# rootfs sans commandes de base (mkdir, cat, awk, grep...) et sans services
+# de boot. On restaure explicitement la reference de la baseline.
+apk_new=$(find "$WORK/etc" -type f -name '*.apk-new' 2>/dev/null | wc -l)
+[ "$apk_new" -eq 0 ] || {
+    find "$WORK/etc" -type f -name '*.apk-new' -delete
+    say "fichiers .apk-new non fusionnes supprimes : $apk_new"
+}
+restore_busybox_links() {
+    local name target rel
+    while IFS="$(printf '\t')" read -r name target; do
+        [ -n "$name" ] || continue
+        rel=${name#./}
+        # Deja present (lien, binaire d'un paquet) : ne jamais ecraser.
+        [ -L "$WORK/$rel" ] && continue
+        [ -e "$WORK/$rel" ] && continue
+        mkdir -p "$WORK/$(dirname "$rel")"
+        ln -s "$target" "$WORK/$rel" ||
+            die_code "$EXIT_FINAL" "lien busybox impossible : $rel"
+    done < "$REPO_ROOT/scripts/data/busybox-links.txt"
+}
+restore_busybox_links
+
+add_runlevel() {
+    local level=$1 svc=$2
+    [ -e "$WORK/etc/init.d/$svc" ] || return 0
+    ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/$level/$svc" ||
+        die_code "$EXIT_FINAL" "runlevel impossible : $level/$svc"
+}
+for svc in devfs dmesg hwdrivers mdev procfs sysfs; do
+    add_runlevel sysinit "$svc"
 done
-[ -e "$WORK/etc/init.d/sshd" ] && ln -sfn /etc/init.d/sshd "$WORK/etc/runlevels/default/sshd"
-[ -e "$WORK/etc/init.d/chronyd" ] && ln -sfn /etc/init.d/chronyd "$WORK/etc/runlevels/default/chronyd"
-[ -e "$WORK/etc/init.d/syslog" ] && ln -sfn /etc/init.d/syslog "$WORK/etc/runlevels/boot/syslog"
-for svc in a71-usb a71-net a71-route a71-clock a71-console; do
-    [ -e "$WORK/etc/init.d/$svc" ] && ln -sfn "/etc/init.d/$svc" "$WORK/etc/runlevels/default/$svc"
+for svc in bootmisc hostname modules sysctl swap syslog; do
+    add_runlevel boot "$svc"
+done
+for svc in sshd chronyd crond local a71-usb a71-net a71-route a71-clock a71-console; do
+    add_runlevel default "$svc"
 done
 mkdir -p "$WORK/root/.ssh"
 chmod 0700 "$WORK/root/.ssh"

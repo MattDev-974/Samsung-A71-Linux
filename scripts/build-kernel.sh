@@ -148,6 +148,14 @@ cp "$KOUT/arch/arm64/boot/Image" "$ROOT/out/Image"
 cp "$KOUT/arch/arm64/boot/dts/qcom/sm7150-samsung-a715f.dtb" "$ROOT/out/dtb"
 cp "$KOUT/.config" "$ROOT/out/kernel.config"
 
+# Le binaire livre doit contenir le vrai initramfs (avec /init), pas le
+# repertoire de publication de build-initramfs.sh (build-a/, build-b/, ...).
+if [ -n "${A71_INITRAMFS_DIR:-}" ]; then
+    python3 "$ROOT/scripts/check-embedded-initramfs.py" \
+        --image "$ROOT/out/Image" --staging "$A71_INITRAMFS_DIR" ||
+        die "initramfs integre invalide : $A71_INITRAMFS_DIR"
+fi
+
 # Bake the console/misc kernel command line into the device tree as well: the
 # DTB embarquee est la source de verite pour la console du noyau.
 export PATH="$KOUT/scripts/dtc:$PATH"
