@@ -99,11 +99,12 @@ mais reste **UNTESTED / RESEARCH_ONLY / flashable=no**. Aucun test appareil.
 
 ```text
 CONFIG_ATH10K=m, CONFIG_ATH10K_SNOC=m, cfg80211/mac80211/rfkill=m
-DT 18800000.wifi status okay, compatible qcom,wcn3990-wifi
-firmware-5.bin, board-2.bin, wlanmdsp.mbn installés (paquet officiel)
-ath10k_snoc chargé et lié
+DT mainline 18800000.wifi : disabled (le DTB stock le decrit "okay")
+firmware WCN3990 : non versionne, non livre dans l'image
+ath10k_snoc chargé et lié (experience W1, DT active localement)
 phy80211/wlan/rfkill : aucun
 wifi_runtime = blocked
 ```
 
-Aucun scan, aucune association, aucune interface UP. Voir `docs/WIFI.md`.
+Aucun scan, aucune association, aucune interface UP. Décision v0.2.0 :
+WiFi interne non supporté, non activé ; voir `docs/WIFI.md` (M9D).

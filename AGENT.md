@@ -1,4 +1,4 @@
-# AGENT — état du projet (2026-12-17)
+# AGENT — état du projet (2026-12-18)
 
 Ce fichier est le point d'entrée pour un agent ou un mainteneur qui reprend le
 dépôt. Il décrit **l'état courant**, pas l'historique des essais.
@@ -61,9 +61,12 @@ Quatre causes, corrigées dans `feature/disk-bootloader` :
    le DTB baseline. Le DTB Linux garde maintenant USB2+USB3 (`7b4aa541…`) ;
    le DTB U-Boot séparé reste USB2-only (D-023).
 
-Image clean clone validée appareil (C7) : `Image c28a0da4…`, DTB
-`7b4aa541…`, ext4 `0a9f25a8…`, SD `a94aba7b…` ; gadget/SSH et `crond`
-démarrés. `main` n'a pas bougé ; T-C (console ACM avec mot de passe) et T-E (SD absente → fastboot) restent à faire.
+Image C7 validée appareil : `Image c28a0da4…`, DTB `7b4aa541…`, ext4
+`0a9f25a8…`, SD `a94aba7b…` ; gadget/SSH et `crond` démarrés. L'image
+reproductible courante est `Image 17a4f7d8…` (même code, `a71-builder@a71-build`),
+DTB `7b4aa541…` ; cette Image a booté en SSH lors de l'expérience WiFi W1.
+`main` n'a pas bougé ; T-C (console ACM avec mot de passe) et T-E (SD absente →
+fastboot) restent à faire.
 
 ## Invariants à ne pas casser
 
@@ -108,6 +111,11 @@ ShellCheck, `bash -n` et `py_compile` sont dans `ci/github-actions.yml`.
   journal du 2026-12-17) : le test T-C doit être refait.
 - Le rollback Android (T-H) et le flash avec Heimdall compilé (T-K) restent à
   valider sur appareil.
+- **WiFi/BT/modem interne non supportés en v0.2.0** : `ath10k_snoc` est compilé
+  mais le nœud DT reste `disabled`. Aucun firmware Samsung/Qualcomm n'est
+  versionné ni livré. L'expérience W1 (2026-12-18) a montré que le pilote se lie
+  mais attend le service QMI WLFW du sous-système modem, absent. Voir
+  `docs/WIFI.md` (M9D).
 - L'image SD et `A71ROOT.ext4` ne sont pas bit-identiques entre deux builds
   (horodatages ext4) ; le contenu logique l'est.
 

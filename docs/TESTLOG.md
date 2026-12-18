@@ -536,8 +536,9 @@ boot-uboot-sdboot.img c2ad50d91f04b08ff9e17bc0ba60df1ccf06a2486410c139608bc5cf82
 ```
 
 Copie prête pour l'appareil : `work/isolation/a71-sd-C7-clean-final.img`
-(même hash `a94aba7b…`). Les hash `Image`/`ext4`/`SD` dépendent de l'hôte
-et du numéro de build (`#N`) ; le DTB est déterministe (`7b4aa541…`).
+(même hash `a94aba7b…`). Depuis le correctif de reproductibilité
+(`019189d`), l'Image est reproductible (`17a4f7d8…`) et le DTB est
+`7b4aa541…` ; seuls `ext4`/`SD` varient encore (D-031).
 
 ### 2026-12-18 — C7 (clean clone final) : boot + SSH
 
@@ -648,3 +649,47 @@ rc-status: a71-usb/console/net/route/clock, crond, sshd, local started
 
 C6 est une image de test composée (rootfs du clean clone + Image/DTB
 reconstruits). Le clean clone final 1–17 est relancé après ces correctifs.
+
+### 2026-12-18 — W1 : essai WiFi WCN3990, puis décision v0.2.0
+
+Image de test locale (non versionnée, supprimée après l'essai) :
+`work/isolation/a71-sd-W1-wifi.img`, SHA-256
+`6cd830d5b9e9a067113a1fe9e551626f3c7d427fa9a09221e818b2455846b9ac`.
+
+```text
+Image-embedded   17a4f7d8df10e6e9873656edf1f2d544e69da008c93ae30387029413f3a85e2a
+a71-headless.dtb e9da2f4ec1c6cee2030668facee9d339101968befdccecd2bd64524c250aaa79
+```
+
+W1 activait `&wifi` avec les rails A71 et la variante `samsung_a71`, et
+contenait `firmware-5.bin` (officiel), un `board-2.bin` reconstruit depuis le
+`bdwlan.bin` A71 et le `wlanmdsp.mbn` A71, tous en local dans `work/`.
+
+Résultat appareil :
+
+```text
+ath10k_snoc lie a 18800000.wifi     oui
+/sys/class/ieee80211                vide
+wlan0                               absent
+lignes ath10k dans dmesg            aucune (attente QMI)
+adsp.mbn / cdsp.mbn                 absents
+qca/crbtfw21.tlv                    absent
+```
+
+Le pilote s'arrête avant `ath10k_core_register()` en attendant l'événement QMI
+WLFW. Le blocage est le sous-système modem/WCN3990 (firmware `modem.mbn`/`mba.mbn`
+et pile QRTR/rmtfs), pas `ath10k_snoc`.
+
+Décision : **pas de WiFi dans la v0.2.0** (choix A). Le DT repasse
+`wifi@18800000` en `disabled`, les firmwares sont retirés du rootfs et W1 est
+supprimée. Rebuild de contrôle sans WiFi :
+
+```text
+Image-embedded   17a4f7d8df10e6e9873656edf1f2d544e69da008c93ae30387029413f3a85e2a
+a71-headless.dtb 7b4aa54123231d7910ed59918dacfe528f12aacf42dd4704bba79da72df487ba
+A71ROOT.ext4     fb48f0700f8058628deda048eabc5951c65e09a2d7854419d468e32c6c9316d3
+a71-sd.img       04831dd11a6c7e9066c42b4238ad0cc4ba1e4adacd0c4ac15fd0838bd7cfe5d3
+```
+
+`validate-rootfs` : 128 contrôles, 0 non-conformité. Les hashes ext4/SD
+restent variables (D-031).
