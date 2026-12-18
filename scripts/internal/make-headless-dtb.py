@@ -25,6 +25,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent.parent
 DTC_CANDIDATES = [
     "dtc",
+    "work/kernel-build/kbuild/scripts/dtc/dtc",
     "build/kernel-out/scripts/dtc/dtc",
     "build/kernel-build/kbuild/scripts/dtc/dtc",
     "build/kernel-dist/scripts/dtc/dtc",
