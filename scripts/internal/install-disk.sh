@@ -320,6 +320,13 @@ unmount_part() {
     if command -v udevadm >/dev/null 2>&1; then
         udevadm settle 2>/dev/null || true
     fi
+    if findmnt -rn -S "$part" -o TARGET 2>/dev/null | grep -q .; then
+        say "attention : $part est encore monte apres demontage"
+        findmnt -rn -S "$part" -o TARGET,OPTIONS >&2 || true
+        if command -v fuser >/dev/null 2>&1; then
+            fuser -vm "$part" >&2 2>/dev/null || true
+        fi
+    fi
 }
 
 reread_partitions() {
@@ -420,7 +427,13 @@ mount_config_rw() {
         rm -f "$mnt/.a71-write-test"
         return 0
     fi
+    opts=$(findmnt -rn -S "$part" -o OPTIONS 2>/dev/null || true)
     findmnt -rn -S "$part" -o TARGET,OPTIONS >&2 2>/dev/null || true
+    case "$opts" in
+        *emergency_ro*)
+            die_code "$EXIT_CONFIG" "le superblock ext4 de $part est en emergency_ro (erreur d'E/S ou ancien montage). Redemarre le PC, puis relance ; ou tue les processus qui tiennent la carte : sudo fuser -km $part"
+            ;;
+    esac
     die_code "$EXIT_CONFIG" "$part reste en lecture seule : il est probablement encore monte par l'automontage. Fais 'sudo umount $part' (ou ferme le gestionnaire de fichiers), verifie 'findmnt $part', puis relance."
 }
 
