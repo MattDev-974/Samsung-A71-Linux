@@ -80,6 +80,13 @@ for _tool in curl tar gzip awk sed find; do
     command -v "$_tool" >/dev/null 2>&1 || die "outil requis absent : $_tool"
 done
 
+# Les .apk Alpine portent un en-tete pax APK-TOOLS.checksum.SHA1 que GNU tar
+# signale comme mot-cle inconnu. Le filtre ne masque que ce message.
+TAR_WARN=()
+if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+    TAR_WARN=(--warning=no-unknown-keyword)
+fi
+
 mkdir -p "$TOOLS" "$(dirname "$OUT")" "$KEYS"
 TMP_OUT="$OUT.tmp.$$"
 TMP_TAR="$OUT.tmp.$$.tar"
@@ -102,7 +109,7 @@ if [ ! -x "$APK" ]; then
     download_verified \
         "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/apk-tools-static-$ALPINE_APK_TOOLS_VERSION.apk" \
         "$APK_TOOLS_SHA" "$TOOLS/apk-tools-static.apk"
-    tar -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS"
+    tar "${TAR_WARN[@]}" -xzf "$TOOLS/apk-tools-static.apk" -C "$TOOLS"
     cp "$TOOLS/sbin/apk.static" "$APK"; chmod +x "$APK"
 fi
 if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
@@ -110,7 +117,7 @@ if [ -z "$(ls -A "$KEYS" 2>/dev/null || true)" ]; then
         "$MIRROR/$ALPINE_SERIES/main/$HOST_ARCH/alpine-keys-$ALPINE_KEYS_VERSION.apk" \
         "$KEYS_SHA" "$TOOLS/alpine-keys.apk"
     mkdir -p "$TOOLS/akeys"
-    tar -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys"
+    tar "${TAR_WARN[@]}" -xzf "$TOOLS/alpine-keys.apk" -C "$TOOLS/akeys"
     cp "$TOOLS"/akeys/etc/apk/keys/*.pub "$KEYS"/
 fi
 

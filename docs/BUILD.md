@@ -21,6 +21,7 @@ cmake pkg-config g++ libusb-1.0` (pour Heimdall).
 ./build.sh                    # tout, en réutilisant l'existant
 ./build.sh --force            # tout reconstruire
 ./build.sh --from rootfs      # reprendre à une étape
+./build.sh --to rootfs        # s'arrêter après une étape
 ./build.sh --only sd --force  # une seule étape
 ./build.sh --dry-run          # afficher les commandes
 ```

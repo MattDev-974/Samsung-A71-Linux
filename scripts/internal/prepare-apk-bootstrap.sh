@@ -70,6 +70,11 @@ ARCH=x86_64
 NAME="alpine-minirootfs-$VERSION-$ARCH.tar.gz"
 URL="$MIRROR/$SERIES/releases/$ARCH/$NAME"
 SUM_URL="$URL.sha256"
+TAR_WARN=()
+if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+    TAR_WARN=(--warning=no-unknown-keyword)
+fi
+
 DEST="$BOOTSTRAP_WORK/apk-bootstrap/root"
 CACHE="$BOOTSTRAP_WORK/rootfs-cache/downloads/apk-bootstrap"
 ARCHIVE="$CACHE/$NAME"
@@ -107,7 +112,7 @@ TMP=$(mktemp -d "$BOOTSTRAP_WORK/.a71-apk-bootstrap-XXXXXXXX") || die_code "$EXI
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 
-tar -xzf "$ARCHIVE" -C "$TMP" || die_code "$EXIT_EXTRACT" "extraction impossible"
+tar "${TAR_WARN[@]}" -xzf "$ARCHIVE" -C "$TMP" || die_code "$EXIT_EXTRACT" "extraction impossible"
 # L'archive Alpine contient un prefixe ./ ; on copie le contenu.
 cp -a "$TMP/." "$DEST/" || die_code "$EXIT_EXTRACT" "copie impossible"
 

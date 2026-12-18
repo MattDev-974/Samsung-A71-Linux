@@ -64,6 +64,7 @@ Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit
 bash tests/hardening/run-tests.sh       # 28 tests
 bash tests/uboot/run-tests.sh           # 15 tests (+ skip si images absentes)
 bash tests/installer-e2e/run-tests.sh   # loop + root/sudo, sinon skip
+./tests/build-chain/run-tests.sh        # etapes 1-9, work/ vierge (CI manuel)
 ./scripts/check-no-blobs.sh
 ./scripts/repro-check.sh                # dtb/base identiques, ext4/SD diffèrent
 ```

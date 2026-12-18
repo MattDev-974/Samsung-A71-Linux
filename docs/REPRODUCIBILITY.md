@@ -118,9 +118,10 @@ C'est l'exception documentée de D-031, pas une régression.
   (hash des scripts, configs, manifeste, overlays). Une sortie existante n'est
   réutilisée que si le marqueur correspond ; sinon l'étape et les suivantes
   sont relancées. `--skip-existing --only ext4` permet de le vérifier.
-- **R4 — vermagic** : après `modules`, `rootfs` et `finalize`, `build.sh`
-  compare le vermagic d'un module du rootfs à `6.18.0-rc1-a71+` et échoue
-  sinon (repli `strings` si `modinfo` est absent).
+- **R4 — vermagic** : après `modules`, `build.sh` vérifie **chaque** module de
+  `rootfs-with-modules` ; après `rootfs` et `finalize`, il vérifie
+  `rootfs-functional`. Tous doivent porter `6.18.0-rc1-a71+` ; échec sinon
+  (repli `grep -a` si `modinfo` est absent).
 - **R7 — `BUILDINFO.txt`** : généré dans `out/` à chaque build (commit Git,
   commits noyau/U-Boot, Alpine, toolchain, GCC, Python, e2fsprogs, hash des
   artefacts).
@@ -152,11 +153,50 @@ C'est l'exception documentée de D-031, pas une régression.
   vérifiées par SHA-256, les paquets sont téléchargés en HTTPS depuis le CDN
   officiel, et le verrou fige leurs versions. Ce n'est pas une vérification
   cryptographique complète de l'index ; c'est documenté et volontaire.
-- **Avertissement apk sans root.** `apk.static` affiche
-  `ERROR: N errors updating directory permissions` quand il installe dans un
-  rootfs qui ne lui appartient pas. La sortie de `apk` est vérifiée, et
-  `build-base.sh` force les propriétaires `0:0` dans l'archive ; les modes
-  critiques (`/root` 0700, `/tmp` 1777, `/etc/shadow` 0640, `bbsuid` 04111)
-  sont contrôlés. Une construction avec `sudo` n'est jamais nécessaire.
+### Pourquoi `ERROR: N errors updating directory permissions` (apk)
+
+`build-base.sh` lance `apk.static` **sans root** avec `--no-chown`, dans un
+rootfs (`$R`) qui appartient à l'utilisateur courant. apk tente quand même de
+réconcilier les modes/propriétaires des répertoires avec les métadonnées des
+paquets ; pour les répertoires dont le propriétaire cible est `0:0` (ou dont
+le mode diffère), il ne peut pas le faire sans privilèges et affiche
+`ERROR: N errors updating directory permissions` (165 sur un clone vierge,
+le nombre dépend de la révision Alpine). **Ce n'est pas un échec** :
+`apk` rend un code 0, la version Alpine est vérifiée juste après, et le
+projet ne fait jamais confiance aux modes visibles sur l'hôte.
+
+Les modes sont rétablis à trois endroits :
+
+1. `scripts/build-base.sh` :
+   - `chmod 1777 "$R/tmp"` ;
+   - boucle de contrôle `/root` 0700, `/tmp` 1777, `/etc/shadow` 0640
+     (échec si un mode est faux) ;
+   - `chmod 0755` des scripts init/local.d et binaires du projet ;
+   - archive finale avec `--owner=0 --group=0`, et `--mode=04111` pour
+     `bin/bbsuid`.
+2. `scripts/build-rootfs-functional.sh` :
+   - `rootfs-modes.py build-db` lit les métadonnées tar de l'archive
+     minirootfs **et** des paquets `.apk` signés ;
+   - `rootfs-modes.py apply` applique `configs/rootfs-mode-policy.txt` et les
+     modes des paquets chemin par chemin (jamais de `chmod -R`), puis écrit
+     `reports/ownership-manifest.txt`, `mode-application.txt`,
+     `mode-changes.txt` et `mode-policy.txt` ;
+   - vérifications finales : `bin/bbsuid` 4111, `bin/busybox` 0755, modes
+     prouvés par les paquets, 581 modules.
+3. `scripts/build-rootfs-image.sh` : `debugfs sif` applique le manifeste
+   logique (UID/GID/mode/type) à l'image ext4, indépendamment des
+   propriétaires de l'hôte.
+
+Une construction avec `sudo` n'est donc jamais nécessaire.
+
+### Avertissement `tar` sur les `.apk`
+
+GNU tar signale `Ignoring unknown extended header keyword
+'APK-TOOLS.checksum.SHA1'` en extrayant `apk-tools-static.apk` ou
+`alpine-keys.apk`. C'est un en-tête pax propre à apk, sans effet sur le
+contenu. `build-base.sh`, `prepare-rootfs.sh` et
+`prepare-apk-bootstrap.sh` ajoutent `--warning=no-unknown-keyword` quand
+GNU tar est détecté : **seul ce message** est filtré, les autres erreurs
+restent visibles.
 - La toolchain Bootlin n'est pas téléchargée par `build-base.sh` (elle ne sert
   qu'à la chaîne noyau).
