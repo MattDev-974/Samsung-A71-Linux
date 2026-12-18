@@ -1,8 +1,10 @@
-# Copie de reference du workflow CI. GitHub exige la permission
-# 'workflows' pour pousser .github/workflows/ci.yml ; le jeton utilise
-# pendant le developpement ne l'avait pas. Pour l'activer :
-#   ./scripts/install-ci-workflow.sh
-# puis commit de .github/workflows/ci.yml avec un jeton autorise.
+# Copie de reference du workflow CI.
+#
+# Le jeton utilise pendant le developpement n'a pas la permission GitHub
+# `workflows` : .github/workflows/ci.yml ne peut pas etre pousse par l'agent.
+# Un mainteneur doit copier ce fichier dans .github/workflows/ci.yml (voir
+# ci/README.md). Tant que ce n'est pas fait, les checks GitHub utilisent
+# l'ancien workflow et echouent sur les fichiers uniLoader supprimes.
 
 name: CI
 
@@ -11,6 +13,9 @@ on:
     branches: ["**"]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
 
 permissions:
   contents: read
@@ -29,15 +34,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y shellcheck
-      - name: ShellCheck (aucun diagnostic toléré)
+      - name: ShellCheck (aucun diagnostic tolere)
         run: |
-          shellcheck -x scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          mapfile -t scripts < <(git ls-files '*.sh' | grep -v '^vendor/')
+          shellcheck -x "${scripts[@]}" install.sh build.sh
           shellcheck -x -s sh base/init base/sbin/a71-system \
             base/usr/local/bin/wifi-connect base/usr/local/sbin/usb-gadget.sh \
             initramfs/init base/etc/init.d/* base/etc/local.d/*
       - name: Syntaxe bash
         run: |
-          bash -n scripts/*.sh install.sh build.sh tests/hardening/run-tests.sh
+          mapfile -t scripts < <(git ls-files '*.sh' | grep -v '^vendor/')
+          bash -n "${scripts[@]}" install.sh build.sh
       - name: Syntaxe POSIX des scripts embarques
         run: |
           for f in base/init base/sbin/a71-system base/usr/local/bin/wifi-connect \
@@ -46,38 +53,71 @@ jobs:
           done
       - name: Syntaxe Python
         run: |
-          python3 -m py_compile installer.py scripts/*.py
+          python3 -m py_compile scripts/*.py scripts/internal/*.py
       - name: Aucun blob Samsung/Qualcomm versionne
         run: |
           ./scripts/check-no-blobs.sh
-      - name: Aide de l'installateur
+      - name: Liens Markdown locaux
+        run: |
+          python3 scripts/check-doc-links.py
+      - name: Aide des points d'entree
         run: |
           ./install.sh --help
-          ./scripts/a71-install.sh --help
-          ./scripts/a71-setup.sh --help
+          ./install.sh sd --help
+          ./install.sh flash --help
+          ./build.sh --help
 
-  installer-tests:
-    name: Contrat CLI, --dry-run et garde-fous disque
+  unit-tests:
+    name: Garde-fous, installateur et validateur U-Boot
     runs-on: ubuntu-latest
     needs: lint
     steps:
       - uses: actions/checkout@v4
-      - name: Installer PyYAML
+      - name: Tests --dry-run et garde-fous disque (hermetiques)
+        run: bash tests/hardening/run-tests.sh
+      - name: Validateur d'image U-Boot
+        run: bash tests/uboot/run-tests.sh
+
+  installer-e2e:
+    name: Installateur e2e sur peripherique loop
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer les outils
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-yaml
-      - name: Tests de l'installateur I2
+          sudo apt-get install -y e2fsprogs util-linux
+      - name: install.sh sd / install.sh flash (cible loop)
+        run: sudo bash tests/installer-e2e/run-tests.sh
+
+  heimdall-build:
+    name: Heimdall depuis les sources
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installer les outils
         run: |
-          bash tests/installer/run-tests.sh
-      - name: Tests --dry-run et garde-fous disque (hermetiques)
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config libusb-1.0-0-dev zlib1g-dev
+      - name: Compiler Heimdall
+        run: ./scripts/build-heimdall.sh --force
+      - name: Verifier le binaire et les patchs
         run: |
-          bash tests/hardening/run-tests.sh
-      - name: Prediagnostic et plan sans ecriture
+          ./build/tools/heimdall/bin/heimdall version
+          grep -q 'libusb_reset_device' build/heimdall-src/heimdall/source/BridgeManager.cpp
+          grep -q 'SendBulkTransfer(dataBuffer, 4, 5000)' build/heimdall-src/heimdall/source/BridgeManager.cpp
+
+  clean-clone:
+    name: Clone vierge (base Alpine)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire depuis un clone
         run: |
-          tmp=$(mktemp -d)
-          A71_LOG_DIR="$tmp" ./install.sh --check
-          A71_NO_WRITE=1 A71_LOG_DIR="$tmp" ./install.sh --dry-run --profile server
-          A71_NO_WRITE=1 A71_LOG_DIR="$tmp" ./install.sh --dry-run --profile desktop-local
+          ./scripts/clean-clone-build.sh --quick --ref "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
 
   base-build:
     name: Base Alpine x86_64 reproductible
@@ -112,3 +152,28 @@ jobs:
             sh -c 'apk add --no-cache bash curl tar gzip coreutils >/dev/null &&
                    ./scripts/build-base.sh /tmp/base-arm64.tar.gz &&
                    sha256sum /tmp/base-arm64.tar.gz'
+
+  full-build:
+    name: Build complet (manuel / nocturne)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dependances hote
+        run: ./build.sh --install-deps
+      - name: Build complet
+        run: ./build.sh
+      - name: Hashes et BUILDINFO
+        run: |
+          (cd out && sha256sum Image-embedded a71-headless.dtb \
+             uboot/sdboot/boot-uboot-sdboot.img > SHA256SUMS)
+          (cd work/sdcard && sha256sum A71ROOT.ext4 a71-sd.img >> ../../out/SHA256SUMS)
+          cat out/BUILDINFO.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a71-artifacts
+          path: |
+            out/SHA256SUMS
+            out/BUILDINFO.txt
+            out/uboot/sdboot/boot-uboot-sdboot.img
+            work/sdcard/a71-sd.img
