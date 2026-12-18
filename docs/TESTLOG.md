@@ -371,3 +371,37 @@ Non exécuté **localement** dans cet environnement (la CI le fait ou le fera) :
 **Changement de comportement** : la console ACM demande désormais un `login`
 root (mot de passe défini à l'installation). Le test T-C doit être refait ; le
 journal du 2026-12-17 ci-dessus décrit l'ancien comportement (`sh -i`).
+
+## 2026-12-18 — Correctif couche `base/`, validateur et clean clone 1–17
+
+Aucun appareil, aucun flash. Arbre propre (`git archive HEAD`, pas de `work/`,
+`out/`, `src/` ni `toolchain/` préexistants), outils hôte extraits localement
+(`bison`, `flex`, `xxd`, `rsync`, `dtc`, `bc`, `cpio`, `libusb`) :
+
+```text
+run-tests.sh: OK - 1..17, 581 modules, vermagic 6.18.0-rc1-a71+,
+              rootfs fonctionnel, U-Boot et SD
+```
+
+- `validate-rootfs.sh` à l'étape 9 : **115 checks, 0 non-conformité** ;
+- services `a71-usb`, `a71-net`, `a71-route`, `a71-clock`, `a71-console`
+  présents en 0755 et dans `default` ; `usb-gadget.sh` présent ;
+- 100 paquets, 581 modules (source `build-summary.txt`), `modules.dep` 581 ;
+- `ERROR: 165 errors updating directory permissions` à l'étape `base` :
+  bénin (apk non-root, modes rétablis plus tard) ;
+- **0** avertissement `tar: ... APK-TOOLS.checksum.SHA1` après le filtre.
+
+Artefacts du clean clone :
+
+```text
+out/uboot/sdboot/boot-uboot-sdboot.img
+  c2ad50d91f04b08ff9e17bc0ba60df1ccf06a2486410c139608bc5cf823b9afa
+work/sdcard/A71ROOT.ext4
+  cb21bf036e60fe57add3aa9812d706a18b9fa59c874448b2f22bb02efedcba5f
+work/sdcard/a71-sd.img
+  87848549ea75c7e7d6b48e24a838cc96398a1ace8321765a8b34212a2817386d
+```
+
+La vérification loop de `install.sh sd --verify-only` a été **ignorée
+localement** (pas de root/sudo ni de loop) ; elle est couverte par le job CI
+`installer-e2e`. T-A/T-C/T-E restent des tâches humaines.
