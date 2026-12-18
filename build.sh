@@ -143,10 +143,22 @@ install_deps() {
                 cmake pkgconf-pkg-config libusb1-devel zlib-devel
             ;;
         pacman)
-            run_as_root pacman -Sy --needed --noconfirm \
-                base-devel git bison flex bc vim cpio gzip xz curl python \
-                perl file openssl e2fsprogs util-linux kmod rsync \
+            # Pas de -y (mise a jour partielle non supportee sur Arch) et pas de
+            # "zlib" en dur : sur Arch/CachyOS il est fourni par zlib-ng-compat et
+            # l'installer provoque un conflit. "pacman -T" ne renvoie que les
+            # dependances reellement non satisfaites (providers inclus).
+            local want=(
+                base-devel git bison flex bc vim cpio gzip xz curl python
+                perl file openssl e2fsprogs util-linux kmod rsync
                 cmake pkgconf libusb zlib
+            )
+            local missing=()
+            mapfile -t missing < <(pacman -T "${want[@]}" || true)
+            if [ "${#missing[@]}" -gt 0 ]; then
+                run_as_root pacman -S --needed --noconfirm "${missing[@]}"
+            else
+                say "dependances deja satisfaites"
+            fi
             ;;
         *)
             die_code "$EXIT_STEP" "gestionnaire de paquets inconnu ; utilise --local-deps ou installe les outils listes"
