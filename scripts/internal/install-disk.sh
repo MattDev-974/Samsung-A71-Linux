@@ -329,6 +329,24 @@ unmount_part() {
     fi
 }
 
+# Verifie que la carte restitue un fs sain, pas seulement le SHA du dd. Une
+# carte qui corrompt les bitmaps apres ecriture doit etre detectee avant
+# d'ecrire la configuration.
+verify_card_fs() {
+    local part=$1 rc=0 log
+    log=$(mktemp /tmp/a71-e2fsck-XXXXXXXX) || return 1
+    unmount_part "$part"
+    e2fsck -fn "$part" >"$log" 2>&1 || rc=$?
+    if [ "$rc" -ne 0 ]; then
+        say "e2fsck -fn code $rc sur $part :"
+        sed -n '1,25p' "$log" >&2 || true
+        rm -f "$log"
+        return 1
+    fi
+    rm -f "$log"
+    return 0
+}
+
 reread_partitions() {
     partprobe "$DEVICE" >/dev/null 2>&1 || true
     blockdev --rereadpt "$DEVICE" >/dev/null 2>&1 || true
@@ -448,6 +466,8 @@ if [ "$DRY_RUN" != 1 ]; then
         rmdir "$MNT" 2>/dev/null || true
     }
     trap cleanup_mnt EXIT
+    verify_card_fs "$PART" ||
+        die_code "$EXIT_WRITE" "la carte ne restitue pas un systeme de fichiers sain (e2fsck). L'image source est saine : carte/lecteur defectueux, ou partition encore occupee. Change de carte/lecteur puis relance."
     mount_config_rw "$PART" "$MNT"
 
     [ -f "$MNT/etc/alpine-release" ] || die_code "$EXIT_CONFIG" "rootfs inattendu (alpine-release absent)"
@@ -528,6 +548,8 @@ if [ "$DRY_RUN" != 1 ]; then
     sync
     umount "$MNT" || die_code "$EXIT_CONFIG" "demontage impossible"
     rmdir "$MNT"
+    verify_card_fs "$PART" ||
+        die_code "$EXIT_CONFIG" "les ecritures de configuration ne se relisent pas proprement sur la carte (e2fsck) : carte/lecteur defectueux. L'image source est saine."
     trap - EXIT
     say "configuration appliquee : $HOSTNAME / $TIMEZONE"
 fi
