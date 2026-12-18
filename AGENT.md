@@ -63,7 +63,7 @@ Quatre causes, corrigées dans `feature/disk-bootloader` :
 
 Image clean clone validée appareil (C7) : `Image c28a0da4…`, DTB
 `7b4aa541…`, ext4 `0a9f25a8…`, SD `a94aba7b…` ; gadget/SSH et `crond`
-démarrés. `main` n'a pas bougé ; T-E (reboot/persistance) reste à faire.
+démarrés. `main` n'a pas bougé ; T-C (console ACM avec mot de passe) et T-E (SD absente → fastboot) restent à faire.
 
 ## Invariants à ne pas casser
 

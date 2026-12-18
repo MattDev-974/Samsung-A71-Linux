@@ -404,7 +404,7 @@ work/sdcard/a71-sd.img
 
 La vérification loop de `install.sh sd --verify-only` a été **ignorée
 localement** (pas de root/sudo ni de loop) ; elle est couverte par le job CI
-`installer-e2e`. T-A/T-C/T-E restent des tâches humaines.
+`installer-e2e`. T-C/T-E restent des tâches humaines.
 
 ## 2026-12-18 — U-Boot et OpenSSL 4 (outils hôte)
 
@@ -551,8 +551,9 @@ services     a71-usb/console/net/route/clock + crond + sshd + local started
 ```
 
 C7 est la première image **entièrement reconstruite** par `./build.sh` qui
-boote et donne SSH après les correctifs. T-C (boot à froid + USB/console)
-est donc validé sur cette image ; T-E (reboot/persistance) reste à faire.
+boote et donne SSH après les correctifs. T-A (installation depuis zéro)
+et le boot à froid/USB sont validés sur cette image ; T-C (console ACM avec
+mot de passe) et T-E (SD absente → fastboot) restent à faire.
 
 ### Cartes d'isolation préparées (script `tests/device/make-isolation-images.sh`)
 
