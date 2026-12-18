@@ -200,7 +200,7 @@ distinguent `sha256_expected`/`sha256_origin` de `sha256_actual`.
 |---|---|
 | Origine des modules | build reproductible `work/kernel-build` (commit `5d80fcdb…`) |
 | Release | `6.18.0-rc1-a71+` |
-| Nombre | 607, tous `.ko` non compressés, ELF AArch64 |
+| Nombre | 607 (historique pmaports) ; 581 avec la config validée (`DRM_MSM=y`) |
 | `depmod` | outil **hôte**, `kmod 34.2`, SHA-256 `c0d22548…` |
 | Isolation | `env -i` + `-b <rootfs>` + `-C /dev/null` |
 | Reproductibilité | métadonnées texte et binaires identiques sur deux intégrations |

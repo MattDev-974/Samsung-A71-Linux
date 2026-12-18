@@ -249,6 +249,11 @@ centralisées dans un tableau `MAKE_COMMON` utilisé par **tous** les appels
 | `kbuild_build_user` | `a71-builder` |
 | `kbuild_build_host` | `a71-build` |
 
+> Mesures historiques de la configuration pmaports (607 modules). La
+> configuration validée `configs/a71-kernel.config` (`DRM_MSM=y`) produit
+> **581** modules ; c'est la source de vérité actuelle (voir
+> `docs/ROOTFS.md`, section « 607 vs 581 »).
+
 Deux builds **propres** dans deux staging distincts (`/tmp/rb/a`, `/tmp/rb/b`),
 même commit, même config, même toolchain, `-j12` :
 
@@ -256,7 +261,7 @@ même commit, même config, même toolchain, `-j12` :
 |---|---|---|---|
 | `Image` | `3f913942…` | `3f913942…` | **oui** |
 | DTB A71 | `02ff9e74…` | `02ff9e74…` | **oui** |
-| modules | 607 | 607 | **oui** (arborescence + SHA-256 de chaque fichier) |
+| modules | 607 (historique pmaports) | 607 | **oui** (arborescence + SHA-256 de chaque fichier) |
 | configuration | `847ff3d2…` | `847ff3d2…` | **oui** |
 | release | `6.18.0-rc1-a71+` | `6.18.0-rc1-a71+` | **oui** |
 
