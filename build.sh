@@ -402,6 +402,8 @@ step_toolchain() {
     if [ "$DRY_RUN" != 1 ]; then
         [ -x "$REPO_ROOT/work/toolchain-prep/toolchain/toolchain-root/bin/aarch64-buildroot-linux-gnu-gcc" ] ||
             die_code "$EXIT_STEP" "toolchain preparee introuvable"
+        # toolchain/ est ignore par git : absent d'un clone vierge.
+        mkdir -p "$(dirname "$TC_BASE")"
         ln -sfn "$REPO_ROOT/work/toolchain-prep/toolchain/toolchain-root" "$TC_BASE"
     fi
 }
