@@ -77,8 +77,9 @@ sudo ./build.sh --install-deps
 ./build.sh --install-deps --local-deps
 ```
 
-Outils principaux : `gcc make bison flex bc xxd cpio git curl python3
-openssl e2fsprogs fdisk kmod`, plus `heimdall` pour le flash.
+Outils principaux : `gcc make bison flex bc xxd cpio rsync dtc git curl
+python3 openssl e2fsprogs fdisk kmod`, plus Heimdall pour le flash
+(`cmake`, `pkg-config`, `libusb-1.0`).
 
 ### 3. Construire l'image (ou réutiliser l'existante)
 

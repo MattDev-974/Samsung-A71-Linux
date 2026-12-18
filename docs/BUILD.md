@@ -13,7 +13,7 @@ sudo ./build.sh --install-deps          # apt / dnf / pacman
 
 Outils requis : `bash awk sed grep tar gzip xz git make gcc bison flex bc xxd
 cpio curl python3 perl file openssl sha256sum e2fsprogs fdisk sfdisk kmod
-cmake pkg-config g++ libusb-1.0` (pour Heimdall).
+rsync dtc cmake pkg-config g++ libusb-1.0` (les trois derniers pour Heimdall).
 
 ## Commandes
 

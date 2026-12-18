@@ -341,12 +341,31 @@ reproductibles sur l'hôte de développement.
 | `./scripts/clean-clone-build.sh --quick --ref feature/disk-bootloader` | base 3.22.8 construite depuis un clone vierge (18 Mo) |
 | `./build.sh --only rootfs/ext4/sd --force` | OK ; image vérifiée par `check-sd-image.py` |
 | `debugfs` sur l'image | `/init -> /sbin/init`, `a71-console` en 0755 avec `getty`, `/etc/securetty` présent |
+| `./tests/build-chain/run-tests.sh --from-worktree --reuse-sources` | **OK 1..9** : noyau, base, 581 modules, vermagic `6.18.0-rc1-a71+`, rootfs fonctionnel (6 min 18 s) |
 
-Non exécuté dans cet environnement (à faire en CI ou sur appareil) :
+Le test 1–9 a utilisé un arbre de travail copié, `src/` et `toolchain/`
+réutilisés, et des outils hôte extraits localement (`bison`, `flex`, `xxd`,
+`rsync`, `dtc`, `bc`, `cpio`) ; `work/` et `out/` étaient vierges. Le test
+`build-chain` de la CI fera la même chaîne avec un clone et des sources
+propres.
 
-- `tests/installer-e2e/run-tests.sh` : pas de root/sudo ni de `/dev/loop-control` ;
-- `./build.sh --only heimdall` : `libusb-1.0-0-dev` absent ;
-- build complet noyau/U-Boot : `bison`/`flex` absents ;
+Pendant ce test :
+
+- `apk.static` a affiché une fois `ERROR: 165 errors updating directory
+  permissions` à l'étape `base` : bénin, expliqué ci-dessous et dans
+  `docs/REPRODUCIBILITY.md` ;
+- **aucune** ligne `tar: Ignoring unknown extended header keyword
+  'APK-TOOLS.checksum.SHA1'` n'est apparue après le filtre
+  `--warning=no-unknown-keyword`.
+
+Non exécuté **localement** dans cet environnement (la CI le fait ou le fera) :
+
+- `tests/installer-e2e/run-tests.sh` : pas de root/sudo ni de `/dev/loop-control`
+  ici ; le job CI `installer-e2e` passe (19 réussites, 1 skip flash) ;
+- `./build.sh --only heimdall` : `libusb-1.0-0-dev` absent ici ; le job CI
+  `Heimdall depuis les sources` passe ;
+- les étapes 10 à 17 (U-Boot, Heimdall, finalize, ext4, SD) en local : le
+  test 1–9 s'arrête volontairement à `rootfs` ;
 - T-A à T-K : tâches humaines, voir `docs/A-TESTER.md`.
 
 **Changement de comportement** : la console ACM demande désormais un `login`

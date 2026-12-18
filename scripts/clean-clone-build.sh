@@ -54,7 +54,9 @@ git clone --depth 1 --branch "$REF" "$REPO_URL" "$TMP/repo" >/dev/null 2>&1
 cd "$TMP/repo"
 
 if [ "$QUICK" = 1 ]; then
-    ./build.sh --only base
+    # La base ne depend ni du noyau ni de dtc/rsync : ne pas exiger tous les
+    # outils du build complet pour ce test rapide.
+    ./build.sh --no-deps --only base
 else
     ./build.sh
 fi
