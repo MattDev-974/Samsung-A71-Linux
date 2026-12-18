@@ -127,6 +127,11 @@ if [ -n "${A71_INITRAMFS_DIR:-}" ]; then
         die "chemin initramfs invalide : $INITRD_ABS"
     scripts/config --file "$KOUT/.config" --set-str INITRAMFS_SOURCE "$INITRD_ABS"
     make -s O="$KOUT" olddefconfig
+    # build-initramfs.sh fixe les mtimes a SOURCE_DATE_EPOCH (souvent plus
+    # ancien que le cpio deja genere) : sans suppression explicite, make
+    # reutilise l'ancien initramfs integre.
+    rm -f "$KOUT/usr/initramfs_data.cpio" "$KOUT/usr/initramfs_data.cpio.gz" \
+        "$KOUT/usr/.initramfs_data.cpio.d"
     echo ">> initramfs integre au noyau : $INITRD_ABS"
 fi
 

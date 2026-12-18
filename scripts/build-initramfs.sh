@@ -195,6 +195,7 @@ PATH=/bin:/sbin
 export PATH
 
 log() {
+    echo "a71-init: $*" >/dev/kmsg 2>/dev/null || true
     echo "a71-init: $*" >/dev/console 2>/dev/null || true
     echo "a71-init: $*" >/dev/ttyMSM0 2>/dev/null || true
 }
@@ -246,19 +247,42 @@ case "$root" in
     /*) dev=$root ;;
     *) rescue "racine non supportee: $root" ;;
 esac
+# Repli identique a l'ancien init : si LABEL/blkid echoue, scanner les
+# partitions MMC comme la baseline (prouve sur l'appareil).
+if [ -z "$dev" ]; then
+    log "label introuvable ($root), scan des partitions"
+    for d in /dev/mmcblk*p* /dev/mmcblk*; do
+        [ -b "$d" ] || continue
+        if mount -t ext4 -o ro "$d" /newroot 2>/dev/null; then
+            if [ -e /newroot/etc/alpine-release ] || [ -e /newroot/init ]; then
+                dev=$d
+                umount /newroot
+                break
+            fi
+            umount /newroot
+        fi
+    done
+fi
 [ -n "$dev" ] || rescue "root introuvable: $root"
 [ -b "$dev" ] || rescue "racine absente: $dev"
 
 [ "$rootdelay" -gt 0 ] && sleep "$rootdelay"
 
+# Monter en ECRITURE en priorite : un montage ro reussi ne doit pas etre
+# conserve, sinon OpenRC ne peut pas demarrer les services (ni le gadget).
 mounted=0
-for opt in ro rw; do
-    if mount -t "$rootfstype" -o "$opt" "$dev" /newroot; then
-        mounted=1
-        break
-    fi
-done
+if mount -t "$rootfstype" -o rw "$dev" /newroot; then
+    mounted=1
+elif mount -t "$rootfstype" -o ro "$dev" /newroot; then
+    mounted=1
+    mount -o remount,rw /newroot 2>/dev/null || true
+fi
 [ "$mounted" = 1 ] || rescue "montage impossible: $dev"
+if ! ( : > /newroot/.a71-rw-test ) 2>/dev/null; then
+    log "racine montee en lecture seule: $dev"
+else
+    rm -f /newroot/.a71-rw-test
+fi
 [ -x /newroot/sbin/init ] || rescue "/newroot/sbin/init absent"
 
 for d in dev proc sys run; do
@@ -365,6 +389,13 @@ grep -q 'blkid -L' "$TMP_OUT/build-a/init" ||
     die_code "$EXIT_BUILD" "/init n'utilise pas blkid -L"
 grep -q 'rootdelay' "$TMP_OUT/build-a/init" ||
     die_code "$EXIT_BUILD" "/init ne gere pas rootdelay"
+# shellcheck disable=SC2016 # motifs litteraux : les $ sont dans le script genere
+grep -q 'mount -t "$rootfstype" -o rw "$dev" /newroot' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init ne monte pas la racine en ecriture"
+grep -q 'remount,rw /newroot' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init ne remonte pas en ecriture apres un montage ro"
+grep -q 'scan des partitions' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init n'a pas de repli par scan des partitions"
 if grep -Eq '(^|[[:space:]])(udhcpc|dhcpcd|ifconfig|wget|curl)([[:space:]]|$)' "$TMP_OUT/build-a/init"; then
     die_code "$EXIT_BUILD" "/init demarre un service reseau"
 fi
