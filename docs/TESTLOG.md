@@ -553,5 +553,23 @@ C : correctif complet (rootfs + noyau + initramfs corriges)
 A et B utilisent les artefacts **d'avant correction** (`Image` `66fa3557…`,
 rootfs `2b343b59…`) et remplacent uniquement `/boot/Image-embedded` et
 `/boot/a71-headless.dtb` (vérifié par relecture `debugfs` et `cmp`). C est
-l'image du clean clone 1-17 corrigé. Aucune de ces cartes n'a encore été
-démarrée.
+l'image du clean clone 1-17 corrigé.
+
+### 2026-12-18 — carte A : boot et SSH OK
+
+```text
+image a71-sd-A.img  b1875671e6ac86a2fb04b6da0f4b2b898059b64c454c1be36242fd71df45fb4d
+uname               6.18.0-rc1-a71+ #3 SMP PREEMPT Thu Dec 17 15:46:39 UTC 2026
+/boot/Image-embedded 81e503ff28b950718f09935eaa8113fbfd19512db1ae3d76b07b8da5c5298053
+/boot/a71-headless.dtb 5a90a433f4cec465b9981f7b5c4a928a837e314dd348fd4b7c6239294ecf1c1b
+initramfs             a71: direct ext4 root on /dev/mmcblk2p1
+gadget                configfs ok, lie a a600000.usb
+reseau                usb0 172.16.42.1/24, usb1 172.16.43.1/24
+services              a71-usb/console/net/route/clock + sshd + local : started
+```
+
+Conclusion : le rootfs pré-correctif (223 liens BusyBox et 8 runlevels
+manquants) **n'empêche pas** le boot, le gadget, `ttyACM0` ni SSH. La cause
+du silence initial est bien l'`Image` pré-corrective sans `/init` dans son
+initramfs. B reste non démarrée (échec déjà prouvé par l'archive) ; C doit
+valider le correctif complet et le DTB USB2-only.
