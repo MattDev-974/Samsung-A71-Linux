@@ -546,8 +546,12 @@ A : rootfs propre + noyau baseline
 B : rootfs baseline + noyau propre
     A71ROOT-B.ext4  4035e2b02db0ad2789bcf13166ca94a86caafe80ed56c264db7a50f65c5833fc
     a71-sd-B.img    ba130db13eb6cca17cc58f7170969a749c606eda72f7e4b8ff09f0db091fd19b
+C : correctif complet (rootfs + noyau + initramfs corriges)
+    a71-sd-C-fixed.img  88faf633c8fda5032fb3e8d91c2c5fc9e6315f181533ab08b96451a60cd91b47
 ```
 
-A et B remplacent uniquement `/boot/Image-embedded` et `/boot/a71-headless.dtb`
-(vérifié par relecture `debugfs` et `cmp`). Aucune carte n'a encore été
-démarrée avec ces deux images.
+A et B utilisent les artefacts **d'avant correction** (`Image` `66fa3557…`,
+rootfs `2b343b59…`) et remplacent uniquement `/boot/Image-embedded` et
+`/boot/a71-headless.dtb` (vérifié par relecture `debugfs` et `cmp`). C est
+l'image du clean clone 1-17 corrigé. Aucune de ces cartes n'a encore été
+démarrée.
