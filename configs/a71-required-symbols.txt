@@ -29,12 +29,12 @@ CONFIG_BLK_DEV_INITRD=y
 CONFIG_DEVTMPFS=y
 CONFIG_DEVTMPFS_MOUNT=y
 
-# --- politique d'affichage retenue : console texte sur le framebuffer du
-# bootloader via simpledrm (le DTS A71 ne declare aucun panneau DSI).
-# DRM_MSM n'est PAS une exigence critique : c'est une hypothese experimentale
-# (=m dans le fragment propose), voir docs/KERNEL_CONFIG.md.
+# --- politique d'affichage VALIDEE (config connue bonne, boot U-Boot sdboot) :
+# console texte sur le framebuffer simple fourni par le bootloader (FB_SIMPLE),
+# DRM_MSM integre. L'hypothese experimentale DRM_SIMPLEDRM=y / DRM_MSM=m
+# (configs/a71-proposed.config) n'est PAS appliquee, voir docs/KERNEL_CONFIG.md.
 CONFIG_DRM=y
-CONFIG_DRM_SIMPLEDRM=y
+CONFIG_FB_SIMPLE=y
 CONFIG_DRM_FBDEV_EMULATION=y
 CONFIG_VT=y
 CONFIG_VT_CONSOLE=y

@@ -358,7 +358,10 @@ conf_has() {
     local want=$1
     grep -qxF -- "$want" "$CONFIG_FILE"
 }
-for want in 'CONFIG_LOCALVERSION="-a71"' 'CONFIG_LOCALVERSION_AUTO=n' 'CONFIG_DRM=y' 'CONFIG_DRM_SIMPLEDRM=y' 'CONFIG_DRM_MSM=m'; do
+# Politique d'affichage : NON verifiee ici. La config connue bonne (U-Boot sdboot)
+# a DRM_MSM=y + FB_SIMPLE=y et pas de DRM_SIMPLEDRM ; l'ancien fragment experimental
+# (SIMPLEDRM=y, MSM=m) n'est pas applique. Les exigences vivent dans --requirements.
+for want in 'CONFIG_LOCALVERSION="-a71"' 'CONFIG_LOCALVERSION_AUTO=n' 'CONFIG_DRM=y'; do
     case "$want" in
         'CONFIG_LOCALVERSION_AUTO=n')
             conf_has "$want" || grep -qxF -- '# CONFIG_LOCALVERSION_AUTO is not set' "$CONFIG_FILE" ||
