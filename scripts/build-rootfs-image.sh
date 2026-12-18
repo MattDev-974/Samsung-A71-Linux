@@ -140,7 +140,7 @@ PY
 [ -n "$UUID" ] || die_code "$EXIT_INPUT" "UUID deterministe impossible"
 
 SOURCE_FP_BEFORE=$(find "$ROOTFS" -printf '%P|%y|%m|%s|%l\n' | LC_ALL=C sort | sha256sum | awk '{print $1}')
-BBS_APK=$(find "$REPO_ROOT/../work/rootfs-cache/apk/" -maxdepth 1 -type f -name 'busybox-suid-*.apk' 2>/dev/null | head -1 || true)
+BBS_APK=$(find "$REPO_ROOT/work/rootfs-cache/apk/" -maxdepth 1 -type f -name 'busybox-suid-*.apk' 2>/dev/null | head -1 || true)
 [ -n "$BBS_APK" ] || die_code "$EXIT_INPUT" "paquet busybox-suid absent du cache"
 BBS_HASH_EXPECTED=$(sha256sum "$BBS_APK" | awk '{print $1}')
 BBS_TREE_HASH=$(grep -E '  bin/bbsuid$' "$ROOTFS/reports/tree-manifest.sha256" 2>/dev/null | awk '{print $1}' || true)
