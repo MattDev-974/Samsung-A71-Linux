@@ -176,7 +176,10 @@ fi
 make_stage() {
     local stage=$1
     mkdir -p "$stage/bin" "$stage/sbin" "$stage/lib" "$stage/dev" "$stage/proc" \
-        "$stage/sys" "$stage/run" "$stage/newroot"
+        "$stage/sys" "$stage/run" "$stage/newroot" "$stage/etc"
+    # BusyBox mount/umount met a jour /etc/mtab : sans ce lien, un mount
+    # ext4 reussi peut retourner un echec et l'init abandonne la racine.
+    ln -s /proc/mounts "$stage/etc/mtab"
     cp "$ROOTFS/bin/busybox" "$stage/bin/busybox"
     chmod 755 "$stage/bin/busybox"
     # BusyBox Alpine est dynamique : le chargeur musl est indispensable.
@@ -188,111 +191,11 @@ make_stage() {
         chmod 0644 "$stage/lib/firmware/qcom/a630_sqe.fw"
     fi
     ln -s ld-musl-aarch64.so.1 "$stage/lib/libc.musl-aarch64.so.1"
-    cat >"$stage/init" <<'INIT'
-#!/bin/sh
-# a71 initramfs - monte A71ROOT puis switch_root. Aucun reseau, aucun secret.
-PATH=/bin:/sbin
-export PATH
-
-log() {
-    echo "a71-init: $*" >/dev/kmsg 2>/dev/null || true
-    echo "a71-init: $*" >/dev/console 2>/dev/null || true
-    echo "a71-init: $*" >/dev/ttyMSM0 2>/dev/null || true
-}
-
-rescue() {
-    log "$*"
-    exec /bin/sh
-}
-
-mkdir -p /proc /sys /run /newroot /dev
-mount -t devtmpfs devtmpfs /dev 2>/dev/null || mount -t tmpfs tmpfs /dev 2>/dev/null || true
-[ -c /dev/console ] || mknod /dev/console c 5 1 2>/dev/null || true
-mount -t proc proc /proc 2>/dev/null || true
-mount -t sysfs sysfs /sys 2>/dev/null || true
-
-root=LABEL=A71ROOT
-rootfstype=ext4
-rootwait=1
-rootdelay=0
-if [ -r /proc/cmdline ]; then
-    for arg in $(cat /proc/cmdline); do
-        case "$arg" in
-            root=*) root=${arg#root=} ;;
-            rootfstype=*) rootfstype=${arg#rootfstype=} ;;
-            rootwait) rootwait=1 ;;
-            rootdelay=*) rootdelay=${arg#rootdelay=} ;;
-        esac
-    done
-fi
-
-case "$rootdelay" in ''|*[!0-9]*) rootdelay=0 ;; esac
-[ "$rootdelay" -gt 15 ] && rootdelay=15
-limit=$rootdelay
-[ "$rootwait" = 1 ] && limit=$((limit + 10))
-[ "$limit" -lt 1 ] && limit=1
-
-dev=""
-case "$root" in
-    LABEL=*)
-        label=${root#LABEL=}
-        tries=0
-        while [ "$tries" -lt "$limit" ]; do
-            dev=$(blkid -L "$label" 2>/dev/null)
-            [ -n "$dev" ] && break
-            tries=$((tries + 1))
-            [ "$tries" -lt "$limit" ] && sleep 1
-        done
-        ;;
-    /*) dev=$root ;;
-    *) rescue "racine non supportee: $root" ;;
-esac
-# Repli identique a l'ancien init : si LABEL/blkid echoue, scanner les
-# partitions MMC comme la baseline (prouve sur l'appareil).
-if [ -z "$dev" ]; then
-    log "label introuvable ($root), scan des partitions"
-    for d in /dev/mmcblk*p* /dev/mmcblk*; do
-        [ -b "$d" ] || continue
-        if mount -t ext4 -o ro "$d" /newroot 2>/dev/null; then
-            if [ -e /newroot/etc/alpine-release ] || [ -e /newroot/init ]; then
-                dev=$d
-                umount /newroot
-                break
-            fi
-            umount /newroot
-        fi
-    done
-fi
-[ -n "$dev" ] || rescue "root introuvable: $root"
-[ -b "$dev" ] || rescue "racine absente: $dev"
-
-[ "$rootdelay" -gt 0 ] && sleep "$rootdelay"
-
-# Monter en ECRITURE en priorite : un montage ro reussi ne doit pas etre
-# conserve, sinon OpenRC ne peut pas demarrer les services (ni le gadget).
-mounted=0
-if mount -t "$rootfstype" -o rw "$dev" /newroot; then
-    mounted=1
-elif mount -t "$rootfstype" -o ro "$dev" /newroot; then
-    mounted=1
-    mount -o remount,rw /newroot 2>/dev/null || true
-fi
-[ "$mounted" = 1 ] || rescue "montage impossible: $dev"
-if ! ( : > /newroot/.a71-rw-test ) 2>/dev/null; then
-    log "racine montee en lecture seule: $dev"
-else
-    rm -f /newroot/.a71-rw-test
-fi
-[ -x /newroot/sbin/init ] || rescue "/newroot/sbin/init absent"
-
-for d in dev proc sys run; do
-    mkdir -p "/newroot/$d" 2>/dev/null || true
-    mount -o move "/$d" "/newroot/$d" 2>/dev/null || umount "/$d" 2>/dev/null || true
-done
-
-log "switch_root vers $dev"
-exec switch_root /newroot /sbin/init
-INIT
+    # Utiliser l'init historique de initramfs/init : il scanne les
+    # partitions MMC et a ete valide sur l'appareil (baseline 2026-12-17,
+    # carte A/E). Le nouvel init LABEL/blkid n'a jamais boote sur l'A71.
+    cp "$REPO_ROOT/initramfs/init" "$stage/init" ||
+        die_code "$EXIT_BUILD" "copie de initramfs/init impossible"
     chmod 755 "$stage/init"
     ln -s /bin/busybox "$stage/bin/sh"
     ln -s /bin/busybox "$stage/bin/cat"
@@ -306,6 +209,8 @@ INIT
     ln -s /bin/busybox "$stage/sbin/blkid"
     ln -s /bin/busybox "$stage/sbin/switch_root"
     ln -s /bin/busybox "$stage/sbin/mdev"
+    ln -s /bin/busybox "$stage/bin/tr"
+    ln -s /bin/busybox "$stage/sbin/losetup"
     if [ -n "$FIRMWARE" ]; then
         # Normaliser les modes pour que umask 077/022 ne change pas l'archive.
         find "$stage" -type d -exec chmod 0755 {} +
@@ -381,21 +286,18 @@ PY
 [ "$(grep -c '^0755 0 0 d ' "$TMP_OUT/initramfs-list.txt")" -ge 6 ] ||
     die_code "$EXIT_BUILD" "repertoires de base absents"
 
-grep -q 'switch_root /newroot /sbin/init' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init ne fait pas switch_root"
-grep -q 'LABEL=A71ROOT' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init ne gere pas LABEL=A71ROOT"
-grep -q 'blkid -L' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init n'utilise pas blkid -L"
-grep -q 'rootdelay' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init ne gere pas rootdelay"
-# shellcheck disable=SC2016 # motifs litteraux : les $ sont dans le script genere
-grep -q 'mount -t "$rootfstype" -o rw "$dev" /newroot' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init ne monte pas la racine en ecriture"
-grep -q 'remount,rw /newroot' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init ne remonte pas en ecriture apres un montage ro"
-grep -q 'scan des partitions' "$TMP_OUT/build-a/init" ||
-    die_code "$EXIT_BUILD" "/init n'a pas de repli par scan des partitions"
+grep -q 'switch_root /newroot /init' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init ne fait pas switch_root vers /init"
+grep -q 'mount -t ext4' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init ne monte pas un rootfs ext4"
+grep -q '/dev/mmcblk' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init ne scanne pas les partitions MMC"
+grep -q 'a71: direct ext4 root' "$TMP_OUT/build-a/init" ||
+    die_code "$EXIT_BUILD" "/init n'annonce pas la racine ext4 directe"
+if [ ! -L "$TMP_OUT/build-a/etc/mtab" ] ||
+    [ "$(readlink "$TMP_OUT/build-a/etc/mtab")" != /proc/mounts ]; then
+    die_code "$EXIT_BUILD" "initramfs sans /etc/mtab -> /proc/mounts"
+fi
 if grep -Eq '(^|[[:space:]])(udhcpc|dhcpcd|ifconfig|wget|curl)([[:space:]]|$)' "$TMP_OUT/build-a/init"; then
     die_code "$EXIT_BUILD" "/init demarre un service reseau"
 fi

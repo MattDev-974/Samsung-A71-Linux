@@ -5,7 +5,9 @@ The headless variant is the one loaded by U-Boot sdboot:
   * no framebuffer / GPU (the panel stays off, no DSI/PLL artefacts);
   * both RAM banks declared explicitly (6 GiB board);
   * SD card limited to high-speed, no 1.8 V (stable on the A71);
-  * DWC3 forced to peripheral, USB2 PHY only (gadget RNDIS/ECM/ACM).
+  * DWC3 forced to peripheral, PHY USB2+USB3 conserves comme la baseline
+    (le PHY USB3/DP est necessaire au gadget sur l'A71 ; le DTB U-Boot
+    separe, lui, reste USB2-only, cf. D-023).
 
 Usage:
   ./scripts/make-headless-dtb.py out/dtb out/a71-headless.dtb
@@ -57,6 +59,24 @@ def disable_node(text: str, node: str) -> str:
     return text[:start] + f"{indent}\tstatus = \"disabled\";\n" + text[start:]
 
 
+def enable_node(text: str, node: str) -> str:
+    match = re.search(rf"\n([ \t]*){re.escape(node)} \{{\n", text)
+    if not match:
+        raise SystemExit(f"make-headless-dtb: noeud absent : {node}")
+    indent = match.group(1)
+    start = match.end()
+    end = text.find("\n" + indent + "};", start)
+    if end < 0:
+        raise SystemExit(f"make-headless-dtb: fin de noeud introuvable : {node}")
+    body = text[start:end]
+    if re.search(r"\bstatus = (\"[^\"]*\"|\[[^\]]*\]);", body):
+        body = re.sub(r"\bstatus = (\"[^\"]*\"|\[[^\]]*\]);",
+                      'status = "okay";', body, count=1)
+    else:
+        body = f'{indent}\tstatus = "okay";\n' + body
+    return text[:start] + body + text[end:]
+
+
 def transform(dts: str) -> str:
     # U-Boot supplies the command line; keep the DTB free of a competing one.
     dts = re.sub(r"\n\s*bootargs = \"[^\"]*\";", "", dts)
@@ -84,21 +104,18 @@ def transform(dts: str) -> str:
     if n != 1:
         raise SystemExit("make-headless-dtb: mmc@8804000/pinctrl introuvable")
 
-    # USB: peripheral only, USB2 PHY, no role switch (gadget console/network).
+    # USB: peripheral only, sans role switch, mais avec les deux PHY comme
+    # la baseline (USB2 QUSB2 + USB3/DP QMP). Le PHY USB3 doit etre "okay" :
+    # le laisser disabled casse le gadget sur l'A71.
     usb_match = USB_BLOCK_RE.search(dts)
     if not usb_match:
         raise SystemExit("make-headless-dtb: usb@a600000 introuvable")
     block = usb_match.group(1)
-    phys = re.search(r"phys = <(0x[0-9a-f]+) 0x[0-9a-f]+ 0x00>;", block)
-    if phys:
-        block = block.replace(phys.group(0), f"phys = <{phys.group(1)}>;")
-    # dtc peut rendre la liste comme "usb2-phy", "usb3-phy" ou avec le
-    # separateur NUL "usb2-phy\0usb3-phy" selon l'arbre source.
-    block = re.sub(r'phy-names = "usb2-phy(?:", "|\\0)usb3-phy";',
-                   'phy-names = "usb2-phy";', block)
     block = re.sub(r'dr_mode = "otg";', 'dr_mode = "peripheral";', block)
     block = re.sub(r"\n\s*usb-role-switch;", "", block)
     dts = dts[: usb_match.start(1)] + block + dts[usb_match.end(1) :]
+
+    dts = enable_node(dts, "phy@88e8000")
 
     return dts
 
@@ -111,7 +128,9 @@ def check(dts: str) -> None:
         "sd no-1-8-v": r"mmc@8804000\s*\{[\s\S]*?no-1-8-v;",
         "sd max-frequency": r"mmc@8804000\s*\{[\s\S]*?max-frequency = <0x2faf080>;",
         "usb peripheral": r'usb@a600000\s*\{[\s\S]*?dr_mode = "peripheral";',
-        "usb2 phy only": r'usb@a600000\s*\{[\s\S]*?phy-names = "usb2-phy";',
+        "usb both phys": r'usb@a600000\s*\{[\s\S]*?phys = <0x[0-9a-f]+ 0x[0-9a-f]+ 0x00>;',
+        "usb both phy names": r'usb@a600000\s*\{[\s\S]*?phy-names = "usb2-phy(?:", "|\\0)usb3-phy";',
+        "usb3 phy okay": r'phy@88e8000\s*\{[\s\S]*?status = "okay";',
     }
     missing = [name for name, pattern in checks.items() if not re.search(pattern, dts)]
     if missing:
