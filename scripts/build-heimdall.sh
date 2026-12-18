@@ -120,10 +120,13 @@ for patch in "${patches[@]}"; do
     run git -C "$SRC" apply "$patch"
 done
 
+# Heimdall 1.4.2 declare cmake_minimum_required(2.8.4) : CMake >= 4 le refuse sans
+# CMAKE_POLICY_VERSION_MINIMUM (sans effet sur CMake 3.x).
 run rm -rf "$BUILD"
 run cmake -S "$SRC" -B "$BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DDISABLE_FRONTEND=ON \
+    -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
     -DCMAKE_INSTALL_PREFIX="$DEST"
 run cmake --build "$BUILD" --parallel "$(nproc 2>/dev/null || echo 2)"
 

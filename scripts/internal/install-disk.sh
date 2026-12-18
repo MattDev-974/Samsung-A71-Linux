@@ -225,8 +225,9 @@ fi
 
 # --- validation du contenu de l'image (avant toute ecriture) --------------
 image_part_start() {
+    # sfdisk -d aligne ses colonnes ("start=        2048,") : ne pas decouper par champs.
     sfdisk -d "$IMAGE" 2>/dev/null |
-        awk '/start=/{for (i = 1; i <= NF; i++) if ($i ~ /^start=/) {gsub(/[^0-9]/, "", $i); print $i; exit}}'
+        sed -n 's/.*start=[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -n 1
 }
 
 validate_image_content() {
@@ -331,7 +332,8 @@ fi
 if [ "$EXPAND" = 1 ]; then
     TOTAL_SECTORS=$(blockdev --getsz "$DEVICE")
     START_SECTOR=$(sfdisk -d "$DEVICE" | awk -v p="$PART" '
-        $1 == p { for (i = 1; i <= NF; i++) if ($i ~ /^start=/) { gsub(/[^0-9]/, "", $i); print $i; exit } }')
+        $1 == p && match($0, /start= *[0-9]+/) {
+            s = substr($0, RSTART, RLENGTH); gsub(/[^0-9]/, "", s); print s; exit }')
     [ -n "$START_SECTOR" ] || die_code "$EXIT_WRITE" "secteur de depart de $PART introuvable"
     NEW_SIZE=$((TOTAL_SECTORS - START_SECTOR))
     [ "$NEW_SIZE" -gt 0 ] || die_code "$EXIT_WRITE" "taille de partition invalide"

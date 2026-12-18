@@ -179,7 +179,7 @@ install "$LOOP3" --dry-run --timezone '../etc' --root-password-file "$PASSFILE" 
 check "timezone invalide code 2" 2 "$?"
 install "$LOOP3" --dry-run --root-password-file "$TMP/absent" >/dev/null 2>&1
 check "fichier mot de passe absent code 6" 6 "$?"
-install "$LOOP3" --yes >/dev/null 2>&1
+install "$LOOP3" >/dev/null 2>&1
 check "mot de passe absent code 6" 6 "$?"
 AFTER=$(sha256sum "$TARGET3" | awk '{print $1}')
 check "aucune ecriture sur la cible" "$BEFORE" "$AFTER"
