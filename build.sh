@@ -6,6 +6,7 @@
 #   ./build.sh                 # tout, en reutilisant l'existant
 #   ./build.sh --force         # tout reconstruire
 #   ./build.sh --from rootfs   # reprendre a une etape
+#   ./build.sh --to rootfs     # s'arreter apres une etape
 #   ./build.sh --only sd       # une seule etape
 #   ./build.sh --dry-run       # afficher les commandes
 #   sudo ./build.sh --install-deps
@@ -37,6 +38,7 @@ Usage
 
 Options
   --from STEP       commencer a cette etape
+  --to STEP         s'arreter apres cette etape
   --only STEP       executer uniquement cette etape
   --force           reconstruire les sorties existantes
   --skip-existing   ne rien faire si la sortie de l'etape existe (defaut)
@@ -174,6 +176,7 @@ STEPS=(
 
 FROM=""
 ONLY=""
+TO=""
 FORCE=0
 SKIP_EXISTING=1
 SKIP_EXPLICIT=0
@@ -189,6 +192,7 @@ while [ $# -gt 0 ]; do
         -h | --help) usage; exit "$EXIT_OK" ;;
         --from) [ $# -ge 2 ] || usage_error "--from attend une etape"; FROM=$2; shift ;;
         --only) [ $# -ge 2 ] || usage_error "--only attend une etape"; ONLY=$2; shift ;;
+        --to) [ $# -ge 2 ] || usage_error "--to attend une etape"; TO=$2; shift ;;
         --force) FORCE=1 ;;
         --skip-existing) SKIP_EXISTING=1; SKIP_EXPLICIT=1 ;;
         --install-deps) INSTALL_DEPS=1 ;;
@@ -201,6 +205,9 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+if [ -n "$ONLY" ] && [ -n "$TO" ]; then
+    usage_error "--only et --to sont exclusifs"
+fi
 if [ -n "$ONLY" ] && [ "$SKIP_EXPLICIT" = 0 ]; then
     SKIP_EXISTING=0
 fi
@@ -224,6 +231,9 @@ if [ -n "$ONLY" ] && ! step_index "$ONLY" >/dev/null; then
 fi
 if [ -n "$FROM" ] && ! step_index "$FROM" >/dev/null; then
     usage_error "etape inconnue : $FROM"
+fi
+if [ -n "$TO" ] && ! step_index "$TO" >/dev/null; then
+    usage_error "etape inconnue : $TO"
 fi
 
 TC_NAME=aarch64--glibc--stable-2024.05-1
@@ -331,22 +341,35 @@ write_marker() {
     step_hash "$step" >"$MARKER_DIR/$step.sha256"
 }
 
-# R4 : le vermagic des modules doit correspondre au noyau construit.
-check_modules_vermagic() {
-    [ "$DRY_RUN" = 1 ] && return 0
-    local modules_dir="$ROOTFS_FUNC/lib/modules/$EXPECTED_RELEASE" ko vermagic
-    [ -d "$modules_dir" ] || die_code "$EXIT_STEP" "vermagic : modules absents ($modules_dir)"
-    ko=$(find "$modules_dir" -name '*.ko' -print -quit)
-    [ -n "$ko" ] || die_code "$EXIT_STEP" "vermagic : aucun module .ko"
+# R4 : le vermagic de CHAQUE module doit correspondre au noyau construit.
+module_vermagic() {
+    local ko=$1
     if command -v modinfo >/dev/null 2>&1; then
-        vermagic=$(modinfo -F vermagic "$ko" 2>/dev/null | awk '{print $1}')
+        modinfo -F vermagic "$ko" 2>/dev/null | awk '{print $1}'
     else
         # .modinfo contient "vermagic=<release> SMP ..." en clair.
-        vermagic=$(strings "$ko" 2>/dev/null | sed -n 's/^vermagic=//p' | awk '{print $1}' | head -n 1)
+        grep -a -o 'vermagic=[^[:space:]]*' "$ko" 2>/dev/null |
+            head -n 1 | cut -d= -f2
     fi
-    [ "$vermagic" = "$EXPECTED_RELEASE" ] ||
-        die_code "$EXIT_STEP" "vermagic $vermagic != $EXPECTED_RELEASE ($ko)"
-    say "vermagic OK : $vermagic"
+}
+
+check_modules_vermagic() {
+    [ "$DRY_RUN" = 1 ] && return 0
+    local root=$1 modules_dir ko vermagic count=0 bad=0
+    [ -n "$root" ] || die_code "$EXIT_STEP" "vermagic : repertoire absent"
+    modules_dir="$root/lib/modules/$EXPECTED_RELEASE"
+    [ -d "$modules_dir" ] || die_code "$EXIT_STEP" "vermagic : modules absents ($modules_dir)"
+    while IFS= read -r -d '' ko; do
+        count=$((count + 1))
+        vermagic=$(module_vermagic "$ko")
+        if [ "$vermagic" != "$EXPECTED_RELEASE" ]; then
+            say "vermagic KO : ${vermagic:-absent} != $EXPECTED_RELEASE ($ko)"
+            bad=1
+        fi
+    done < <(find "$modules_dir" -name '*.ko' -print0)
+    [ "$count" -gt 0 ] || die_code "$EXIT_STEP" "vermagic : aucun module .ko"
+    [ "$bad" = 0 ] || die_code "$EXIT_STEP" "vermagic : modules incompatibles avec $EXPECTED_RELEASE"
+    say "vermagic OK : $count modules ($EXPECTED_RELEASE)"
 }
 
 write_buildinfo() {
@@ -575,6 +598,12 @@ if [ -n "$ONLY" ]; then
 elif [ -n "$FROM" ]; then
     START=$(step_index "$FROM")
 fi
+if [ -n "$TO" ]; then
+    END=$(step_index "$TO")
+fi
+if [ "$START" -gt "$END" ]; then
+    usage_error "--from ($START) est apres --to ($END)"
+fi
 
 for i in $(seq "$START" "$END"); do
     step=${STEPS[$i]}
@@ -602,7 +631,8 @@ for i in $(seq "$START" "$END"); do
     fi
     write_marker "$step"
     case "$step" in
-        modules | rootfs | finalize) check_modules_vermagic ;;
+        modules) check_modules_vermagic "$ROOTFS_MODULES" ;;
+        rootfs | finalize) check_modules_vermagic "$ROOTFS_FUNC" ;;
     esac
 done
 

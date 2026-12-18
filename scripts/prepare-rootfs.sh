@@ -103,6 +103,13 @@ done
 
 [ -n "$MANIFEST_FILE" ] || usage_error "--manifest est obligatoire"
 [ -n "$CACHE_DIR" ] || usage_error "--cache-dir est obligatoire"
+
+# GNU tar signale les en-tetes pax APK-TOOLS.checksum.SHA1 ; filtrer seulement
+# ce message, pas les autres erreurs.
+TAR_WARN=()
+if tar --version 2>/dev/null | grep -q 'GNU tar'; then
+    TAR_WARN=(--warning=no-unknown-keyword)
+fi
 [ -n "$WORK_DIR" ] || usage_error "--work-dir est obligatoire"
 
 umask 077
@@ -362,7 +369,7 @@ PY
 extract_one() {
     # extract_one <destination> ; ecrit dans la destination (doit etre vide)
     local dest=$1
-    tar -xf "$CACHE_FILE" -C "$dest" --no-same-owner --no-same-permissions 2>"$ROOTFS_DIR/.extract.err" ||
+    tar "${TAR_WARN[@]}" -xf "$CACHE_FILE" -C "$dest" --no-same-owner --no-same-permissions 2>"$ROOTFS_DIR/.extract.err" ||
         return 1
     return 0
 }

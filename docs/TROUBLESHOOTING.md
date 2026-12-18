@@ -3,6 +3,13 @@
 Chaque ligne correspond à un symptôme réellement rencontré pendant la mise au
 point, avec sa cause et le correctif appliqué.
 
+## Construction sur l'hôte
+
+| Symptôme | Cause | Correctif |
+|---|---|---|
+| `ERROR: N errors updating directory permissions` | `apk.static` tourne sans root avec `--no-chown` ; il ne peut pas appliquer les propriétaires `0:0` des répertoires | bénin : modes rétablis par `build-base.sh` (modes critiques + archive `--owner=0`), `rootfs-modes.py apply` (politique + paquets `.apk`) et `debugfs sif` dans l'image ext4. Voir `docs/REPRODUCIBILITY.md`. |
+| `tar: Ignoring unknown extended header keyword 'APK-TOOLS.checksum.SHA1'` | en-tête pax des `.apk` Alpine | filtré par `--warning=no-unknown-keyword` dans `build-base.sh`, `prepare-rootfs.sh` et `prepare-apk-bootstrap.sh` ; les autres erreurs tar restent visibles. |
+
 ## Démarrage
 
 | Symptôme | Cause | Correctif |
