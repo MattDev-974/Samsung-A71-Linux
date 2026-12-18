@@ -28,6 +28,8 @@ Contrôles exécutés par le workflow de référence :
 - tests e2e de `install.sh sd` / `install.sh flash` sur périphérique loop ;
 - validateur d'image U-Boot ;
 - compilation de Heimdall depuis les sources épinglées + patchs ;
+- outils hôte U-Boot avec OpenSSL 4+ dans un conteneur Arch (job
+  `uboot-openssl4`) ;
 - build depuis un clone vierge (`clean-clone-build.sh --quick`) ;
 - base Alpine x86_64 reproductible et base arm64 via QEMU ;
 - job `build-chain` manuel/nocturne : étapes 1 à 17 sur un `work/` vierge,

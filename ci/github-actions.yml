@@ -109,6 +109,17 @@ jobs:
           grep -q 'libusb_reset_device' build/heimdall-src/heimdall/source/BridgeManager.cpp
           grep -q 'SendBulkTransfer(dataBuffer, 4, 5000)' build/heimdall-src/heimdall/source/BridgeManager.cpp
 
+  uboot-openssl4:
+    name: U-Boot outils hote OpenSSL 4 (Arch)
+    runs-on: ubuntu-latest
+    needs: lint
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler les outils hote dans Arch (OpenSSL 4+)
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work archlinux:latest \
+            bash tests/uboot/run-openssl4.sh
+
   clean-clone:
     name: Clone vierge (base Alpine)
     runs-on: ubuntu-latest

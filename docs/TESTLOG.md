@@ -405,3 +405,46 @@ work/sdcard/a71-sd.img
 La vérification loop de `install.sh sd --verify-only` a été **ignorée
 localement** (pas de root/sudo ni de loop) ; elle est couverte par le job CI
 `installer-e2e`. T-A/T-C/T-E restent des tâches humaines.
+
+## 2026-12-18 — U-Boot et OpenSSL 4 (outils hôte)
+
+Reproduction locale avec **OpenSSL 4.1.1** (même majeure que CachyOS/Arch
+courant), U-Boot `496cb675…`, patches `0001`/`0002` seuls :
+
+```text
+openssl version: OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)
+rsa-sign.c:(.text+0xb): undefined reference to `ENGINE_load_builtin_engines'
+rsa-sign.c:(.text+0x13): undefined reference to `ENGINE_by_id'
+rsa-sign.c:(.text+0x27): undefined reference to `ENGINE_init'
+rsa-sign.c:(.text+0x33): undefined reference to `ENGINE_set_default_RSA'
+rsa-sign.c:(.text+0x5c): undefined reference to `ENGINE_ctrl_cmd_string'
+rsa-sign.c:(.text+0x99): undefined reference to `ENGINE_free'
+rsa-sign.c:(.text+0xc9): undefined reference to `ENGINE_finish'
+```
+
+Avec le patch `0003-openssl4-host-tools-no-engine.patch`, les outils hôte
+(`mkimage`, `fdt_add_pubkey`, `dumpimage`) se compilent et se lient avec
+OpenSSL 3.0.22 **et** 4.1.1. Le binaire cible et l'image sont identiques :
+
+```text
+u-boot.bin            d889c7cd4cbe6513ff253a6ff014928f4a8a2e49a3db802ae8e5ac97ccf670bf
+boot-uboot-sdboot.img c2ad50d91f04b08ff9e17bc0ba60df1ccf06a2486410c139608bc5cf823b9afa
+```
+
+`build.sh --only deps` affiche désormais la version et, pour OpenSSL 4,
+rappelle que le patch `0003` ne concerne que les outils hôte.
+
+Clean clone 1–17 (arbre `git archive HEAD`, sources/toolchain téléchargées,
+libusb extrait localement pour Heimdall) :
+
+```text
+run-tests: 1..17 OK (1-13 dans le test, 14-17 repris apres CMAKE_PREFIX_PATH)
+validate-rootfs: checks=115, nonconformites=0
+boot-uboot-sdboot.img c2ad50d9...
+A71ROOT.ext4          822bc42849cb9b738745e8c7d7db130e3f115373ac5061355c850ae3ecd2f727
+a71-sd.img            0e7167021e009ccdf104f784e7eaaf22dd8dd693be541abb1bff9099726ded96
+```
+
+La vérification loop locale reste ignorée (pas de root/sudo) ; le job CI
+`installer-e2e` passe. Le job CI `uboot-openssl4` (conteneur Arch) est écrit
+dans `ci/github-actions.yml` mais pas encore dans `.github/`.

@@ -54,6 +54,7 @@ Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit
 | `artifacts/android.dtb` dans l'en-tête, jamais le DTB mainline | `sboot` le refuse |
 | Mémoire `safe`/`sdboot` en deux banques (`0x80000000` + 2 Gio, `0x100000000` + ~3,95 Gio) | ne pas fusionner |
 | `uboot/patches/0001` (DWC3) et `0002` (pinctrl `sdc2_data`) | `oem console` et SD |
+| `uboot/patches/0003` (OpenSSL 4, outils hôte uniquement) | ne change pas `u-boot.bin` ; Evite les références `ENGINE_*` supprimées |
 | `uboot/env/a71-sdboot.env` : `mmc 2:1`, `ext4load`, repli fastboot | couplé à la table de partition |
 | Scripts overlay en `0755` (`configs/rootfs-mode-policy.txt`) | gadget USB muet sinon (D-032) |
 | Commits pinnés de `manifest.yaml` | reproductibilité |

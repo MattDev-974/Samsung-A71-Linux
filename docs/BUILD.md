@@ -45,6 +45,11 @@ work/sdcard/a71-sd.img                  image SD complète
 
 ## Sources et intégrité
 
+**OpenSSL hôte** : `build.sh` affiche la version à l'étape 1. OpenSSL 3.x
+utilise l'API ENGINE historique ; OpenSSL 4.x (CachyOS/Arch, Fedora récent)
+n'a plus cette API, et le patch `uboot/patches/0003` compile les outils hôte
+U-Boot sans ENGINE. Le binaire cible `u-boot.bin` n'est pas modifié.
+
 Les sources ne sont pas vendorées : `fetch-sources.sh` clone le noyau et
 U-Boot aux commits de `manifest.yaml`. La toolchain Bootlin et le minirootfs
 Alpine sont vérifiés par SHA-256. Les paquets de la base sont verrouillés par

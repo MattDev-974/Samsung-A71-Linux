@@ -390,6 +390,7 @@ write_buildinfo() {
         printf 'gcc=%s\n' "$(gcc --version 2>/dev/null | head -n 1)"
         printf 'python=%s\n' "$(python3 --version 2>&1)"
         printf 'e2fsprogs=%s\n' "$(mke2fs -V 2>&1 | head -n 1)"
+        printf 'openssl=%s\n' "$(openssl version 2>/dev/null | head -n 1)"
         printf 'kmod=%s\n' "$(depmod --version 2>/dev/null | head -n 1)"
         for f in out/Image-embedded out/a71-headless.dtb \
             out/uboot/sdboot/boot-uboot-sdboot.img \
@@ -398,6 +399,32 @@ write_buildinfo() {
         done
     } >"$out"
     say "BUILDINFO : $out"
+}
+
+# OpenSSL 4 a supprime l'API ENGINE ; le patch 0003 desactive son usage dans
+# les outils hote U-Boot (jamais dans u-boot.bin). Controle explicite a l'etape 1.
+check_openssl_version() {
+    local line ver major
+    line=$(openssl version 2>/dev/null || true)
+    [ -n "$line" ] ||
+        { say "OpenSSL : 'openssl version' a echoue (binaire ou bibliotheques absentes)"; return 1; }
+    case "$line" in
+        OpenSSL*) ;;
+        *) say "OpenSSL : version non reconnue ($line)" ; return 0 ;;
+    esac
+    ver=$(printf '%s\n' "$line" | awk '{print $2}')
+    major=${ver%%.*}
+    case "$major" in
+        '' | *[!0-9]*) say "OpenSSL : version illisible ($line)" ; return 0 ;;
+    esac
+    if [ "$major" -ge 4 ]; then
+        [ -f "$REPO_ROOT/uboot/patches/0003-openssl4-host-tools-no-engine.patch" ] ||
+            { say "OpenSSL $ver : API ENGINE supprimee, patch 0003 absent"; return 1; }
+        say "OpenSSL $ver : API ENGINE supprimee ; outils hote U-Boot sans ENGINE (patch 0003), u-boot.bin inchange"
+    else
+        say "OpenSSL $ver : API ENGINE disponible (patch 0003 sans effet)"
+    fi
+    return 0
 }
 
 step_deps() {
@@ -414,6 +441,7 @@ step_deps() {
     else
         check_deps || die_code "$EXIT_STEP" "dependances manquantes"
     fi
+    check_openssl_version || die_code "$EXIT_STEP" "controle OpenSSL en echec"
 }
 
 step_fetch() {
