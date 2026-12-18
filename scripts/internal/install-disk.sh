@@ -392,6 +392,38 @@ if [ "$EXPAND" = 1 ]; then
     fi
 fi
 
+# Monte la partition en ecriture et le prouve. Si un automontage l'a deja
+# montee en lecture seule, le noyau reutilise ce superblock : un simple
+# "mount -o rw" ne suffit pas, il faut remonter puis, en dernier recours,
+# detacher/fsck/remonter. Sans ce controle, la configuration echoue avec
+# "Systeme de fichiers accessible en lecture seulement".
+mount_config_rw() {
+    local part=$1 mnt=$2
+    unmount_part "$part"
+    mount -t ext4 -o rw "$part" "$mnt" ||
+        die_code "$EXIT_CONFIG" "montage de $part impossible"
+    if ( : >"$mnt/.a71-write-test" ) 2>/dev/null; then
+        rm -f "$mnt/.a71-write-test"
+        return 0
+    fi
+    mount -o remount,rw "$part" "$mnt" 2>/dev/null || true
+    if ( : >"$mnt/.a71-write-test" ) 2>/dev/null; then
+        rm -f "$mnt/.a71-write-test"
+        return 0
+    fi
+    umount "$mnt" 2>/dev/null || umount -l "$mnt" 2>/dev/null || true
+    unmount_part "$part"
+    e2fsck -f -p "$part" >/dev/null 2>&1 || true
+    mount -t ext4 -o rw "$part" "$mnt" ||
+        die_code "$EXIT_CONFIG" "remontage de $part impossible"
+    if ( : >"$mnt/.a71-write-test" ) 2>/dev/null; then
+        rm -f "$mnt/.a71-write-test"
+        return 0
+    fi
+    findmnt -rn -S "$part" -o TARGET,OPTIONS >&2 2>/dev/null || true
+    die_code "$EXIT_CONFIG" "$part reste en lecture seule : il est probablement encore monte par l'automontage. Fais 'sudo umount $part' (ou ferme le gestionnaire de fichiers), verifie 'findmnt $part', puis relance."
+}
+
 # --- configuration du rootfs ---------------------------------------------
 a71_dg_echo "mount -t ext4 $PART <tmp> puis configuration"
 if [ "$DRY_RUN" != 1 ]; then
@@ -403,7 +435,7 @@ if [ "$DRY_RUN" != 1 ]; then
         rmdir "$MNT" 2>/dev/null || true
     }
     trap cleanup_mnt EXIT
-    mount -t ext4 "$PART" "$MNT" || die_code "$EXIT_CONFIG" "montage de $PART impossible"
+    mount_config_rw "$PART" "$MNT"
 
     [ -f "$MNT/etc/alpine-release" ] || die_code "$EXIT_CONFIG" "rootfs inattendu (alpine-release absent)"
     [ -f "$MNT/boot/Image-embedded" ] || die_code "$EXIT_CONFIG" "/boot/Image-embedded absent"
