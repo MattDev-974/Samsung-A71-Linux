@@ -142,6 +142,7 @@ VERMAGIC=$(grep -a -o 'vermagic=[^[:space:]]*' "$KO" | head -n 1 | cut -d= -f2)
 
 # Validation E1 des le rootfs : c'est ce controle qui manquait et qui aurait
 # attrape l'absence de la couche base/ (services, gadget, console).
+mkdir -p "$REPO/work/reports"
 VALIDATION="$REPO/work/reports/rootfs-validation.txt"
 ./scripts/validate-rootfs.sh \
     --rootfs "$FUNCDIR" \
