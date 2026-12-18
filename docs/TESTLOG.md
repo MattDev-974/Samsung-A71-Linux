@@ -573,3 +573,59 @@ manquants) **n'empêche pas** le boot, le gadget, `ttyACM0` ni SSH. La cause
 du silence initial est bien l'`Image` pré-corrective sans `/init` dans son
 initramfs. B reste non démarrée (échec déjà prouvé par l'archive) ; C doit
 valider le correctif complet et le DTB USB2-only.
+
+## 2026-12-18 — Matrice A→C6 : isolement noyau / rootfs / initramfs / DTB
+
+Toutes les cartes sont écrites avec `install.sh sd ... --no-expand` et
+démarrées à froid, USB débranché au boot. « boot » = gadget `1d6b:0104`,
+`ttyACM0`, SSH `root@172.16.42.1`.
+
+| Carte | Noyau/initramfs | Rootfs | DTB | Résultat |
+|---|---|---|---|---|
+| A | baseline `81e503ff` | pré-correctif | baseline `5a90a433` | **boot + SSH** |
+| E | baseline `81e503ff` | corrigé | baseline `5a90a433` | **boot + SSH** |
+| F | corrigé + initramfs baseline complet | corrigé | baseline `5a90a433` | **boot + SSH** |
+| C5 | corrigé + initramfs minimal (init baseline + mtab) | corrigé | baseline `5a90a433` | **boot + SSH** |
+| C6 | corrigé + initramfs minimal (init baseline + mtab) | corrigé | régénéré `7b4aa541` (USB3 conservé) | **boot + SSH** |
+| C | corrigé + nouvel init | corrigé | régénéré `d3d88b` (USB2-only) | rien |
+| D | corrigé + nouvel init | corrigé | baseline `5a90a433` | rien |
+| F2 | corrigé + initramfs baseline complet | corrigé | régénéré `d3d88b` (USB2-only) | rien |
+| C3/C4 | corrigé + init minimal (sans/avec mtab) | corrigé | `d3d88b` | rien |
+| B | pré-correctif | baseline | baseline | non testée (échec déjà prouvé par l'archive) |
+
+Déductions :
+
+1. **Rootfs pré-correctif** : A boote → les 223 liens BusyBox et 8
+   runlevels manquants n'empêchent pas le boot/SSH. E boote avec le rootfs
+   corrigé.
+2. **Noyau reconstruit** : F boote avec l'initramfs baseline complet →
+   le noyau est bon.
+3. **Initramfs minimal** : C5 boote avec l'init `initramfs/init` + scan
+   MMC + `/etc/mtab` ; C/D/C3/C4 échouaient avec le nouvel init
+   `LABEL/blkid`/montage `ro`/absence de mtab. L'init baseline est
+   conservé.
+4. **DTB** : F boote, F2 (même image, DTB `d3d88b` USB2-only) ne boote
+   pas ; C5 boote, C6 (même image, DTB régénéré `7b4aa541`) boote. Le DTB
+   Linux doit conserver `phys = <usb2 usb3>`, `phy-names` les deux et
+   `phy@88e8000 status = "okay"`. Le DTB U-Boot séparé garde USB2-only
+   (D-023).
+
+### C6 — image validée sur appareil
+
+```text
+Image-embedded 371b932b12749a591ed52ac0994b517b209451a828075f502e6dd1192c5b7b0d
+a71-headless.dtb 7b4aa54123231d7910ed59918dacfe528f12aacf42dd4704bba79da72df487ba
+a71-sd-C6-minimal-init-usb3-dtb.img
+  b4f282fa0113f27e600d109990b183f7d6e0f467042bf27d0b8f0d7ac91090fc
+```
+
+```text
+uname: 6.18.0-rc1-a71+ #13 SMP PREEMPT Fri Dec 18 10:21:25 UTC 2026
+a71: direct ext4 root on /dev/mmcblk2p1
+a71-gadget: configfs ok, lie a a600000.usb
+a71-net: usb0/usb1 configures
+rc-status: a71-usb/console/net/route/clock, crond, sshd, local started
+```
+
+C6 est une image de test composée (rootfs du clean clone + Image/DTB
+reconstruits). Le clean clone final 1–17 est relancé après ces correctifs.

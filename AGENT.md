@@ -56,6 +56,8 @@ Voir `docs/BASELINE-2026-12-17.md` pour les hash « flashé » et « reconstruit
 | `uboot/patches/0001` (DWC3) et `0002` (pinctrl `sdc2_data`) | `oem console` et SD |
 | `uboot/patches/0003` (OpenSSL 4, outils hôte uniquement) | ne change pas `u-boot.bin` ; Evite les références `ENGINE_*` supprimées |
 | `CONFIG_INITRAMFS_SOURCE` pointe sur `build/initramfs-root/build-a`, jamais sur le répertoire de publication | sinon l'image n'a pas `/init` et le noyau ne démarre pas (régression 2026-12-18) ; contrôlé par `scripts/check-embedded-initramfs.py` |
+| Initramfs : `initramfs/init` (scan MMC, montage rw) + `/etc/mtab -> /proc/mounts` | le nouvel init LABEL/blkid et le stage sans mtab ne bootaient pas ; validé carte C5/C6 |
+| DTB headless Linux : `phys = <usb2 usb3>`, `phy-names` les deux, `phy@88e8000 status = "okay"` | le DTB USB2-only casse le gadget (F2 échoue, C6 boote) ; le DTB U-Boot séparé garde USB2-only (D-023) |
 | Le rootfs restaure les liens BusyBox et les runlevels après `apk --no-scripts` | sinon commandes de base et services manquent (même régression) |
 | `uboot/env/a71-sdboot.env` : `mmc 2:1`, `ext4load`, repli fastboot | couplé à la table de partition |
 | Scripts overlay en `0755` (`configs/rootfs-mode-policy.txt`) | gadget USB muet sinon (D-032) |
